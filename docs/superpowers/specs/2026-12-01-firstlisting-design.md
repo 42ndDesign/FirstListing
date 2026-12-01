@@ -154,10 +154,13 @@ No action ever cancels on its own, and nothing chains a cancel into a post.
 
 A **Collect AH Mail** button on the MailFrame inbox. For each inbox letter,
 `GetInboxInvoiceInfo(i)` tells whether it's auction mail ("seller" = sale
-proceeds, "buyer" = won item); expired and cancelled auctions come with no
-invoice from the auction house sender. It takes money and items only from
-auction mail, which doesn't depend on the client language. Inbox indexes
-shift after a take, so it walks from the bottom up.
+proceeds, "buyer" = won item). Expired, cancelled and outbid mail has no
+invoice; it is matched by turning the client's own global format strings
+(`AUCTION_EXPIRED_MAIL_SUBJECT`, `AUCTION_REMOVED_MAIL_SUBJECT`,
+`AUCTION_OUTBID_MAIL_SUBJECT`) into patterns and testing the subject. That
+works in any client language. In game, check that these globals exist on
+Forever and match its subjects. Inbox indexes shift after a take, so it
+walks from the bottom up.
 
 It takes one letter at a time with a short delay between letters, and stops
 when bags are full (`UI_ERROR_MESSAGE` `ERR_INV_FULL`) or the mailbox closes.
