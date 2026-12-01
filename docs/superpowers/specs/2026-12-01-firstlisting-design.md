@@ -162,10 +162,17 @@ works in any client language. In game, check that these globals exist on
 Forever and match its subjects. Inbox indexes shift after a take, so it
 walks from the bottom up.
 
-It takes one letter at a time with a short delay between letters, and stops
-when bags are full (`UI_ERROR_MESSAGE` `ERR_INV_FULL`) or the mailbox closes.
-If Forever needs a hardware event per take, the button becomes "Collect Next"
-(one letter per click). This is the first thing checked in game.
+Taking mail needs no hardware event on Forever: Subassembly
+(`~/projects/Subassembly/Mail.lua` `ns.TakeFromMail`) takes attachments in a
+`C_Timer` loop and works in game. FirstListing uses the same pattern:
+- one click on the button runs the whole loop;
+- each pass rescans the inbox, because indexes shift as emptied letters
+  disappear;
+- `TakeInboxMoney` / `TakeInboxItem` take one thing per step, then poll until
+  it has left the letter (0.2 s polls, up to 10). The server errors if rushed.
+- 0.5 s gap between takes;
+- stops when free bag slots reach 0 (items only; money is still taken) or
+  the mailbox closes (`MAIL_CLOSED`).
 
 ## Saved variables
 
@@ -200,7 +207,7 @@ If Forever needs a hardware event per take, the button becomes "Collect Next"
   - Post Next ordering.
 - `Scanner.lua` and `Actions.lua` against stubbed API/events: owner-nil wait,
   pause while busy, abort on close, busy timeout.
-- In game on the bank alt: mail hardware-event check, scan, post, cancel,
+- In game on the bank alt: scan, post, cancel,
   Post Next binding, mail collect, and the full-bags stop.
 
 ## Out of scope (v1)
