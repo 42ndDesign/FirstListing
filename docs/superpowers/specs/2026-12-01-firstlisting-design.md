@@ -1,7 +1,8 @@
 # FirstListing — design
 
 Date: 2026-12-01
-Status: approved in conversation; revised after spec review
+Status: approved in conversation; revised after spec review; revised
+2026-12-05 for the modern AH and an AH tab
 
 ## Problem
 
@@ -11,61 +12,98 @@ is 1c, so the winning play is to keep one small auction (usually a stack of 1)
 at the front, and post again whenever anyone gets ahead of you.
 
 Auctionator can do each step, but across separate tabs. FirstListing is one
-panel for a bank alt: what can I post, where do my auctions stand, and a
+AH tab for a bank alt: what can I post, where do my auctions stand, and a
 button for each action.
 
-## Platform facts (verified in the installed Auctionator, build 357)
+## Platform facts
 
-Forever (Interface 16001) runs the **legacy AH API**. Auctionator's
-`Source_LegacyAH` is the working reference; the file names below are in it.
+Forever (Interface 16001) runs the **modern AH** (`AuctionHouseFrame`,
+`C_AuctionHouse`). Revised 2026-12-05: the first draft assumed the legacy AH
+from reading Auctionator's code; Subassembly uses the modern API in game.
+Auctionator's `Source_ModernAH` is the working reference; the file names
+below are in it.
 
-- **Search:** `SortAuctionSetSort("list", "unitprice")`, then
-  `QueryAuctionItems(name, nil, nil, page, nil, nil, false, exactMatch)`,
-  gated on `CanSendAuctionQuery()`. Results arrive via
-  `AUCTION_ITEM_LIST_UPDATE` and are read with `GetNumAuctionItems("list")` /
-  `GetAuctionItemInfo("list", i)` / `GetAuctionItemLink("list", i)`. Pages hold
-  50 results. **Owner names can be nil on the first update:** a page counts as
-  received only once every result's owner is filled in (`AH/Mixins/Scan.lua`
-  `GotAllOwners`).
-- **Own auctions:** `GetOwnerAuctionItems()` → `AUCTION_OWNED_LIST_UPDATE`,
-  read with `GetNumAuctionItems("owner")` / `GetAuctionItemInfo("owner", i)`.
-- **Post:** `ClearCursor()` → `ClickAuctionSellItemButton()` (clear the slot)
-  → `C_Container.PickupContainerItem(bag, slot)` →
-  `ClickAuctionSellItemButton()` → `ClearCursor()` → check
-  `GetAuctionSellItemInfo()` → `PostAuction(minBid, buyout, runTime,
-  stackSize, numStacks)` (`Tabs/Selling/Mixins/SaleItem.lua`).
-  - `minBid` and `buyout` are **per stack**.
-  - `runTime` is an **index** 1/2/3, which is 2h/8h/24h on Forever.
-  - Needs a hardware event. One call can post several stacks.
-- **Cancel:** `CancelAuction(ownerIndex)`. Needs a hardware event; one auction
-  per click. Owner indexes shift after a cancel, so read the owner list again
-  before each click (`AH/Wrappers.lua` `CancelAuction`). Not possible when
-  the auction has a bid (`bidAmount > 0`) or has sold (`saleStatus == 1`).
-- **Busy state** (`AH/Mixins/Throttling.lua`): after a post or cancel, no
-  further queries or actions until the server confirms.
-  - Post: `NEW_AUCTION_UPDATE` / `AUCTION_MULTISELL_UPDATE` /
-    `AUCTION_MULTISELL_FAILURE`.
-  - Cancel: `CHAT_MSG_SYSTEM` with `ERR_AUCTION_REMOVED`.
-  - Also cleared by `UI_ERROR_MESSAGE`, or a 10 s timeout.
+- **Item keys:** `C_AuctionHouse.GetItemKeyFromItem(location)`; rows are keyed
+  by `itemID suffix level petSpecies` (`Utilities/ItemKeyString.lua`).
+  `C_AuctionHouse.GetItemKeyInfo(itemKey)` gives the name and `isCommodity`;
+  it can be nil until `ITEM_KEY_ITEM_INFO_RECEIVED`.
+- **Search:** `C_AuctionHouse.SendSearchQuery(itemKey, sorts, true)`
+  (`true` splits my own auctions into their own rows). Sort by price for
+  commodities, by buyout for items. Results arrive via
+  `COMMODITY_SEARCH_RESULTS_UPDATED(itemID)` /
+  `ITEM_SEARCH_RESULTS_UPDATED(itemKey)`; read with
+  `GetNumCommoditySearchResults` / `GetCommoditySearchResultInfo` (fields
+  `unitPrice`, `quantity`, `numOwnerItems`, `containsOwnerItem`) or
+  `GetNumItemSearchResults` / `GetItemSearchResultInfo` (`buyoutAmount`,
+  `quantity`, `owners`, `containsOwnerItem`, `itemKey`). More rows:
+  `RequestMoreCommoditySearchResults` / `RequestMoreItemSearchResults`, until
+  `HasFull...SearchResults`. The server sometimes drops a search or answers
+  with nothing; send it again (`AH/Mixins/SearchScan.lua`).
+- **Throttle:** `C_AuctionHouse.IsThrottledMessageSystemReady()` before every
+  query (`AH/Mixins/Throttling.lua`). Auctionator shares the same throttle.
+- **Own auctions:** `C_AuctionHouse.QueryOwnedAuctions(sorts)` →
+  `OWNED_AUCTIONS_UPDATED`; `GetNumOwnedAuctions()` /
+  `GetOwnedAuctionInfo(i)` (`auctionID`, `itemKey`, `itemLink`, `status`
+  (1 = sold), `quantity`, `buyoutAmount` per unit, `bidder`).
+- **Post:** commodities `C_AuctionHouse.PostCommodity(location, duration,
+  quantity, unitPrice)`: one auction of `quantity`. Items
+  `C_AuctionHouse.PostItem(location, duration, quantity, nil, buyout)`: no
+  bid, buyout only. Duration is an index 1/2/3, which is 2h/8h/24h on Forever
+  (`Source_Forever/Constants.lua`). Needs a hardware event. If either call
+  returns true the client wants a confirmation: hand the post to Blizzard's
+  sell frame (`CachePendingPost`), as Auctionator does.
+- **Cancel:** `C_AuctionHouse.CancelAuction(auctionID)`. Needs a hardware
+  event; one auction per click. Not possible on a sold auction or one with a
+  bidder.
+- **Busy state:** after a post or cancel, no further queries or actions until
+  the server confirms: `AUCTION_HOUSE_AUCTION_CREATED` /
+  `AUCTION_MULTISELL_UPDATE` (last one) / `AUCTION_MULTISELL_FAILURE` for a
+  post, `AUCTION_CANCELED` for a cancel. Also cleared by `UI_ERROR_MESSAGE`,
+  or a 10 s timeout.
 - **Price history:** `Auctionator.API.v1.GetAuctionPriceByItemLink(callerID,
   link)`. Returns nil when the item info isn't cached; load the item
   (`Item:CreateFromItemLink():ContinueOnItemLoad`) and try once more.
+- **Secret values:** Forever hides some values from addons (item counts,
+  tooltip text). Read them through `issecretvalue`, as Subassembly's
+  `ns.plain` does; a secret value counts as unknown.
+
+## Living with Auctionator and Subassembly
+
+- Most users run Auctionator, which adds Shopping, Selling, Cancelling and
+  Auctionator tabs to the bottom of the AH through **LibAHTab** (it ships the
+  library, so FirstListing gets it from `LibStub`). FirstListing registers its
+  own tab the same way and draws inside `AuctionHouseFrame`, using the same
+  content area as Auctionator's tabs. If LibAHTab isn't there, FirstListing
+  falls back to a panel docked right of the AH.
+- Subassembly docks its planner to the right of the AH. A tab never competes
+  with it for screen space. (Revisit: if the tab feels wrong in game, the
+  alternative is a panel docked right of Subassembly's.)
+- Search results are global events that every addon sees. FirstListing acts
+  only on results for the search it sent, waits on the shared throttle, sends
+  a search again when the server drops it, and after 8 s without an answer
+  leaves that row *not scanned* and moves on.
 
 ## Rules (pure functions in `Rules.lua`)
 
-**Relevant results.** From the search results, keep only those whose clean
-item link equals the row's key and whose unit price (buyout / quantity) is
-> 0. That removes other suffix variants and bid-only auctions.
+**Relevant results.** Search rows become `{unit, quantity, mine}`, where
+`mine` is how many of the row's units are mine. Items: keep only rows whose
+item key equals the row's key and whose buyout is > 0 (that removes other
+suffixes and bid-only auctions); unit price = buyout. Commodities: unit price
+= `unitPrice`; `mine` = `numOwnerItems`, or the whole row when the row says it
+contains mine but gives no count.
 
 **Items ahead.** Walk the relevant results in server order. For each of my
-distinct unit prices, items ahead = total quantity of the results before my
-first auction at that price. The server lists the newest first among equal
-prices, so a newer auction at my price counts as ahead. This is the same as
-Auctionator's `Tabs/Cancelling/Mixins/UndercutScan.lua:ProcessScanResult`.
+distinct unit prices, items ahead = the number of *other sellers'* units
+listed before my first row at that price, plus other sellers' units in that
+same row. The server lists the newest first among equal prices, and a
+commodity row can mix my units with others' at one price, so others at my
+price count as ahead. My own cheaper auctions don't count: they aren't
+competition. This follows Auctionator's
+`Tabs/Cancelling/Mixins/UndercutScan.lua:ProcessSearchResults`.
 
-**Partial scans.** If the scan stopped paging before reaching my auction, that
-price's items ahead is shown as "> N" (N = quantity seen) and counts as
-undercut. Auctionator handles this case the same way.
+**Partial scans.** If the scan stopped asking for more rows before reaching
+one of my prices, that price's items ahead is shown as "> N" (N = other
+sellers' units seen) and counts as undercut.
 
 **Row items ahead** = items ahead of my best (front-most) price.
 
@@ -90,49 +128,52 @@ Auctionator price, there is no guard.
 *not scanned* → *suspicious* → *no price* → *undercut (N ahead)* → *front* →
 *not listed*.
 
-**Bid = buyout.** Post with minBid equal to buyout, so nobody can hold an
-auction with a bid.
+**Buyout only.** Items post with no bid, so nobody can hold one of my
+auctions with a bid; commodities have no bids.
 
-**Cancel targets** for a row = my cancellable owner-list auctions of that item
-at every unit price whose items ahead > `maxItemsAhead`. My front price is
-never a target unless it is undercut too. Two of my auctions at the same
-price can't be told apart, so matching is by price.
+**Cancel targets** for a row = my cancellable owned auctions of that item at
+every unit price whose items ahead > `maxItemsAhead`. My front price is never
+a target unless it is undercut too. Matching is by price; cancelling is by
+auction ID.
 
-**Post Next pick** = the first row in display order that is undercut or not
-listed, has bag stock and a price, and isn't suspicious.
+**Post Next pick** = the first row in display order whose status is
+*undercut* or *not listed*, with bag stock. (Those statuses already mean
+scanned, priced and not suspicious.)
 
-## AH panel
+**Display order:** by item name.
 
-A frame docked to the right of the AuctionFrame. It shows when the AH opens
-and hides when it closes.
+## AH tab
 
-Rows (one per item, keyed by clean item link):
-- every postable item in bags 0–5: not soulbound, not quest, not grey,
-  not on the ignore list;
-- every item I currently have listed (from the owner list), even with none
+A **FirstListing** tab at the bottom of the AH (see above).
+
+Rows (one per item key):
+- every postable item in my bags: not soulbound, not quest, not grey,
+  `C_AuctionHouse.IsSellItemValid`, not on the ignore list;
+- every item I currently have listed (from the owned list), even with none
   left in bags.
 
-Columns: icon + name, bag count, quantity box (number of stacks of 1;
-default 1; remembered per item), my best price, items ahead, suggested price
-(editable), status, actions.
+Columns: icon + name, bag count, quantity box (default 1; remembered per
+item), my best price, items ahead, suggested price (editable), status,
+actions.
 
 Suspicious rows are drawn in red.
 
 Actions per row:
 - **Post** — enabled when bag count ≥ 1, there is a price, and not busy.
-  Posts `min(qty, bag count)` stacks of 1 at the suggested price, from the
-  first bag slot holding the item. Works on suspicious rows too.
+  Posts `min(qty, bag count)` at the suggested price from the first bag slot
+  holding the item. For a commodity that is one auction of that many; for an
+  item, that many auctions of one. Works on suspicious rows too.
 - **Cancel (N)** — shown when there are cancel targets. Each click cancels one
-  target, after reading the owner list again. N counts down.
+  target. N counts down.
 
-After an action, once the busy state clears, the item is searched again and
-the owner list refreshed.
+After an action, once the busy state clears, the owned list is read again and
+the item searched again.
 
 Global controls:
-- **Scan** — fetches the owner list, then searches every row in turn. A
-  progress count shows while it runs. Paging stops as soon as my front-most
-  auction has been seen, or items ahead already exceeds `maxItemsAhead` with
-  none of mine yet.
+- **Scan** — reads the owned list, then searches every row in turn. A
+  progress count shows while it runs. Asking for more rows stops as soon as
+  my front-most auction has been seen, or items ahead already exceeds
+  `maxItemsAhead` with none of mine yet.
 - **Post Next** — posts the Post Next pick. Disabled while busy. Has a key
   binding (`BINDING_NAME_FIRSTLISTING_POSTNEXT`).
 - **Settings:** duration (2h / 8h / 24h, stored as index 1/2/3, default 3),
@@ -187,10 +228,10 @@ Taking mail needs no hardware event on Forever: Subassembly
 - `Core.lua` — namespace, saved vars, settings defaults.
 - `Rules.lua` — pure functions: relevant results, items ahead, status,
   suggested price, cancel targets, Post Next pick. No WoW API calls.
-- `Inventory.lua` — bag scan to postable items; owner-list snapshot.
-- `Scanner.lua` — search queue: paging, owner wait, pause/abort.
+- `Inventory.lua` — bag scan to postable items; owned-list snapshot.
+- `Scanner.lua` — search queue: throttle, retries, paging, pause/abort.
 - `Actions.lua` — post and cancel from click handlers; busy state.
-- `UI.lua` — panel, rows, buttons.
+- `UI.lua` — AH tab (LibAHTab, docked-panel fallback), rows, buttons.
 - `Mail.lua` — mailbox button.
 - `tests/` — lupa (Lua 5.1) runner with WoW stubs, like CrateShopper.
 
@@ -205,12 +246,14 @@ Taking mail needs no hardware event on Forever: Subassembly
   - status precedence and the suspicious threshold;
   - cancel targets with bids;
   - Post Next ordering.
-- `Scanner.lua` and `Actions.lua` against stubbed API/events: owner-nil wait,
-  pause while busy, abort on close, busy timeout.
+- `Scanner.lua` and `Actions.lua` against stubbed API/events: foreign
+  results ignored, dropped searches retried, paging and its stop rule, pause
+  while busy, abort on close, busy timeout.
 - In game on the bank alt: scan, post, cancel,
   Post Next binding, mail collect, and the full-bags stop.
 
 ## Out of scope (v1)
 
-Buying, stock counts across characters, price charts, auto-cancel,
-stack sizes other than 1, CurseForge publishing.
+Buying, a docked panel beside Subassembly (unless the tab doesn't work
+out), stock counts across characters, price charts, auto-cancel,
+CurseForge publishing.
