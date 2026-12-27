@@ -120,25 +120,40 @@ sellers' units seen) and counts as undercut.
 The user can edit the price on any row. An edit holds until the next scan of
 that item.
 
-**Suspicious guard.** If the suggested price is below `suspiciousPct`
-(setting, default 50%) of Auctionator's price, the row is suspicious. With no
-Auctionator price, there is no guard.
+**Bait.** Bait is a few of other sellers' units priced far below where their
+supply really starts, put there to draw posts that the baiter buys out and
+relists higher. The **wall** is the price of other sellers' (`baitDepth`+1)th
+unit in the scan (setting, default 5; for gear, one unit per listing). Other
+sellers' units below `baitPct` (setting, default 75%, i.e. 25% or more below) of the wall are bait. My
+own units are never bait and don't count toward the wall. With `baitDepth`
+units or fewer listed there's too little to judge by, and the wall is the
+median of Auctionator's daily lows over its last 7 days of history (so one
+pumped or crashed day doesn't move it), or Auctionator's current price
+without history. With neither, nothing is bait. The current listings decide
+whenever there are enough of them, so a price that was pumped and has fallen
+back doesn't stay flagged.
+
+Bait is a flag beside the status, not a status: the row is drawn in red with
+*bait* after its status, its tooltip says how many units, at what price,
+against what wall. Post Next skips it; Post is the operator's call (and greys
+out once the row is *front*, as on any row). Later: a view to inspect the bait
+and buy it out before posting.
 
 **Status precedence** (the first that applies is shown):
-*not scanned* → *suspicious* → *no price* → *undercut (N ahead)* → *front* →
-*not listed*.
+*not scanned* → *no price* → *undercut* (the count is in the Ahead column) → *front* → *not listed*.
 
 **Buyout only.** Items post with no bid, so nobody can hold one of my
 auctions with a bid; commodities have no bids.
 
-**Cancel targets** for a row = my cancellable owned auctions of that item at
-every unit price whose items ahead > `maxItemsAhead`. My front price is never
-a target unless it is undercut too. Matching is by price; cancelling is by
-auction ID.
+**Cancel targets** for a row = my cancellable owned auctions of that item
+whose items ahead > `maxItemsAhead`. Items ahead is worked out per auction:
+search rows carry the auction ID, so two of my auctions at one price with
+someone between them are told apart (the front one stays, the one behind is a
+target). An auction the scan didn't see by ID falls back to its price.
 
 **Post Next pick** = the first row in display order whose status is
-*undercut* or *not listed*, with bag stock. (Those statuses already mean
-scanned, priced and not suspicious.)
+*undercut* or *not listed*, with bag stock and no bait. (Those statuses
+already mean scanned and priced.)
 
 **Display order:** by item name.
 
@@ -156,30 +171,43 @@ Columns: icon + name, bag count, quantity box (default 1; remembered per
 item), my best price, items ahead, suggested price (editable), status,
 actions.
 
-Suspicious rows are drawn in red.
+Rows with bait are drawn in red.
 
 Actions per row:
-- **Post** — enabled when bag count ≥ 1, there is a price, and not busy.
+- **Post** — enabled when bag count ≥ 1, there is a price, not busy, and the
+  row isn't already *front* (no need to post again).
   Posts `min(qty, bag count)` at the suggested price from the first bag slot
   holding the item. For a commodity that is one auction of that many; for an
-  item, that many auctions of one. Works on suspicious rows too.
+  item, that many auctions of one. Works on rows with bait too.
 - **Cancel (N)** — shown when there are cancel targets. Each click cancels one
   target. N counts down.
 
-After an action, once the busy state clears, the owned list is read again and
-the item searched again.
+After an action, once the busy state clears, the owned list is read again
+(unless another addon already asked for it since the action was sent: any
+addon's request answers everyone, and the list counts as stale from the moment
+a post or cancel is sent). The item isn't searched again: a post is assumed to
+land in front of every auction at its price or higher in the last scan, and a
+cancel drops that auction from it. The next Scan shows any undercut since. A
+post or cancel that fails or gets no answer searches the item again. Posting
+the last of an item keeps its row until the owned list has the new auction.
 
 Global controls:
-- **Scan** — reads the owned list, then searches every row in turn. A
-  progress count shows while it runs. Asking for more rows stops as soon as
-  my front-most auction has been seen, or items ahead already exceeds
-  `maxItemsAhead` with none of mine yet.
+- **Scan** — reads the owned list, then searches every row in turn. Opening
+  the tab starts a scan too, unless one is running or started less than a
+  minute ago. Asking for more rows stops once every one of my auctions of the
+  item has been seen (by auction ID), or other sellers' units already exceed
+  `maxItemsAhead` with none of mine yet. A
+  progress count shows while it runs.
 - **Post Next** — posts the Post Next pick. Disabled while busy. Has a key
   binding (`BINDING_NAME_FIRSTLISTING_POSTNEXT`).
-- **Settings:** duration (2h / 8h / 24h, stored as index 1/2/3, default 3),
-  maxItemsAhead, suspiciousPct.
-- **Ignore:** right-click a row → hide it. A "show ignored" toggle lists them,
-  so they can be un-ignored.
+- **Settings:** duration (2h / 8h / 24h, stored as index 1/2/3, default 1: the
+  whole approach is posting and cancelling often, so a long duration only
+  ties the auction up),
+  maxItemsAhead, baitPct, baitDepth.
+- **Hide** (for items I carry but don't sell): a Hide button on each row, or
+  right-click the row. Hidden items leave the list; Scan and Post Next skip
+  them. A "Show hidden" toggle lists them (greyed, status *hidden*, no Post),
+  each with a Show button to bring it back. Stored in `ignore[itemKey]`.
 
 Scan and actions:
 - A post or cancel during a scan pauses the scan queue until the busy state
@@ -189,11 +217,22 @@ Scan and actions:
 - Bag changes (`BAG_UPDATE_DELAYED`) refresh bag counts and the row list
   without rescanning.
 
+Avoiding "the Auction House is busy": posts and cancels need the click
+itself, so they can't be queued for later. Instead:
+- Pointing at Post, Cancel or Post Next holds the scan (no new searches; one
+  already sent still finishes), so the AH's throttle is free when the click
+  comes. Moving away resumes it; a hold lets go by itself after 5 s.
+- While the throttle isn't free, Post, Cancel and Post Next are greyed out and
+  the toolbar says "AH busy…"; they come back on
+  `AUCTION_HOUSE_THROTTLED_SYSTEM_READY` (checked again every 0.25 s too).
+
 No action ever cancels on its own, and nothing chains a cancel into a post.
 
 ## Mailbox
 
-A **Collect AH Mail** button on the MailFrame inbox. For each inbox letter,
+A **Collect AH Mail** button for the MailFrame inbox, under the mail window at
+the right end of the Inbox / Send Mail tab row (the inbox's bottom row of
+Prev / Open All / Next is full). For each inbox letter,
 `GetInboxInvoiceInfo(i)` tells whether it's auction mail ("seller" = sale
 proceeds, "buyer" = won item). Expired, cancelled and outbid mail has no
 invoice; it is matched by turning the client's own global format strings
@@ -243,7 +282,7 @@ Taking mail needs no hardware event on Forever: Subassembly
   - no results, only my results;
   - partial scans;
   - the zero-buyout and suffix filters;
-  - status precedence and the suspicious threshold;
+  - status precedence and bait (wall from listings, history fallback);
   - cancel targets with bids;
   - Post Next ordering.
 - `Scanner.lua` and `Actions.lua` against stubbed API/events: foreign

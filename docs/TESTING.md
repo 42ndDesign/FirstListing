@@ -1,0 +1,43 @@
+# In-game test checklist
+
+Deploy with `scripts/deploy.sh`, `/reload`, and turn on Lua errors (`/console scriptErrors 1` or BugSack).
+Do this on the bank alt, with Auctionator (and Subassembly) enabled.
+
+## The tab
+- [ ] Open the AH. A **FirstListing** tab sits after Auctionator's tabs at the bottom. Clicking it shows the panel inside the AH; clicking Browse or an Auctionator tab hides it.
+- [ ] Subassembly's planner still docks to the right of the AH, with no overlap.
+- [ ] Rows: every sellable item in your bags (no soulbound, quest or grey items), plus anything you have listed but no longer carry.
+
+## Scan
+- [ ] Clicking the FirstListing tab starts a scan by itself. Switch away and back within a minute: no second scan. The toolbar sits clear of the auctioneer portrait.
+- [ ] **Scan** shows "Scanning n/N", then every row has a status. No row stays *not scanned* unless the AH dropped it.
+- [ ] While it scans, click an item in Auctionator's Selling tab: both searches finish, nothing errors.
+- [ ] An item you're in front on says *front* and Ahead 0. Have an alt post one at your price: rescan says *undercut* with Ahead 1 (a newer auction at the same price sorts first).
+- [ ] An item with random suffixes (e.g. "of the Bear"): only that suffix's listings count.
+- [ ] Close the AH mid-scan: no errors; reopen: rows are *not scanned*.
+
+## Post and cancel
+- [ ] **Post** on a commodity (ore, cloth): one auction of the quantity box at the Post at price, with the duration from Settings. **Check the duration labels: does index 3 really post 24h?** (Subassembly assumes 12/24/48.)
+- [ ] **Post** on a non-stackable item (gear): it posts with buyout only, no bid.
+- [ ] Post the last of an item (bags empty): the row stays on screen and turns *front*, without vanishing first.
+- [ ] After a post the buttons go off once and come back once (no off-on-off-on), and the row shows *front* straight away (no second search: `/fl trace` shows no `SendSearchQuery` after the post) and its Post button greys out. Scan finds any undercut since.
+- [ ] Undercut row with an auction listed: **Cancel (N)** cancels one per click (with the same sound as Auctionator's cancel) and counts down.
+- [ ] Two of your auctions at one price with someone else's between them: the row says *front* and shows **Cancel (1)**, which cancels the one behind. If not, `/fl dump <name>` and send the output.
+- [ ] During a scan, point at a Post button: the progress count stops moving; within a second Post is clickable and posts without "the Auction House is busy". Move away: the scan carries on.
+- [ ] While a scan runs, the Post / Cancel / Post Next buttons stay greyed and "AH busy…" stays up steadily, with no flicker between searches.
+- [ ] Bind **Post Next** (Keybindings > AddOns > FirstListing). The key posts the first undercut / not-listed row.
+- [ ] Type a price into Post at (e.g. `1g 5s`): Post uses it; Scan replaces it.
+- [ ] Bait: an item with 1–2 units from another seller far below the rest (have an alt post one at a third of the price) is red, says e.g. *not listed bait*, and the tooltip names the units, price and wall. Post Next skips it; Post still works; after posting, the row says *front bait* and Post greys out.
+- [ ] An item whose Auctionator price was pumped but whose listings are back to normal is **not** flagged.
+- [ ] **Hide** on a row you carry but don't sell: it leaves the list, and Scan / Post Next skip it. Tick **Show hidden**: it's back, greyed, status *hidden*, Post disabled; **Show** restores it. Right-click a row does the same. Still hidden after `/reload`.
+- [ ] Settings: duration, items ahead allowed, bait % and bait units stick after `/reload`. An older install's suspicious % carries over as the bait %.
+
+## Mail
+- [ ] At a mailbox, **Collect AH Mail** sits under the mail window at the right end of the Inbox / Send Mail tab row, clear of everything; it hides on the Send Mail tab. It takes gold from sales and items from expired/cancelled auctions; personal mail and COD letters stay.
+- [ ] **Check:** `/dump AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT, AUCTION_OUTBID_MAIL_SUBJECT` exist and match Forever's subjects.
+- [ ] With nearly full bags: it stops taking items when they're full (and says so) but still takes the gold.
+
+## Trace (finding what keeps the AH busy)
+- [ ] With `/fl trace` on, post and cancel a few times: each post shows one `QueryOwnedAuctions` (from FirstListing or Subassembly, not both) and no search; each cancel shows one `QueryOwnedAuctions` and no search. Opening the AH shows one `QueryOwnedAuctions`.
+- [ ] Same with Subassembly disabled: FirstListing still reads the owned list after each post and cancel (rows update, Cancel counts down).
+- [ ] `/fl trace`, use the AH as usual for a few minutes (open it, browse, sell in Auctionator, Subassembly, FirstListing), then `/fl trace` again. It prints how busy the throttle was, how many requests were dropped, and requests per addon. `/reload` writes the full log to `WTF/Account/<account>/SavedVariables/FirstListing.lua` (`FirstListingDB.trace`).

@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="FIRSTLISTING_POSTNEXT" header="FIRSTLISTING" category="ADDONS">
+    FirstListing_PostNext()
+  </Binding>
+</Bindings>
