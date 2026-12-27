@@ -4,7 +4,7 @@
     {
       "id": 1,
       "subject": "Task 1: Price sources",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [],
       "description": "**Goal:** Prices come from whichever price addon is installed, and Auctionator is no longer required.\n\n**Files:**\n- Create: `Prices.lua`\n- Create: `tests/test_prices.lua`\n- Modify: `Inventory.lua` (Auctionator code moves out; rows gain `histSource`)\n- Modify: `UI.lua` (text names the source)\n- Modify: `FirstListing.toc`\n- Modify: `tests/harness.lua`\n- Modify: `tests/test_mail.lua`\n- Modify: `tests/test_scanner.lua`\n\n**Acceptance Criteria:**\n- [ ] Auctionator, TSM, Countinghouse and Profiteer each work alone, in that order; errors fall through\n- [ ] A suffixed item never gets a base-item price from an ID-only source or an inexact Auctionator price\n- [ ] Nothing is cached until the item is loaded; caches clear on `AUCTION_HOUSE_SHOW`\n- [ ] The toc has no `Dependencies` line\n\n**Verify:** `uv run --with lupa python3 tests/run.py` and `uv run --with lupa python3 tests/syntax.py` \u2192 0 failed, `syntax ok`\n\nFull steps are in the plan.",
       "metadata": {
@@ -30,7 +30,7 @@
     {
       "id": 2,
       "subject": "Task 2: Window and optional tab",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [
         1
       ],
@@ -60,7 +60,7 @@
     {
       "id": 3,
       "subject": "Task 3: Docs and in-game check",
-      "status": "pending",
+      "status": "in_progress",
       "blockedBy": [
         2
       ],

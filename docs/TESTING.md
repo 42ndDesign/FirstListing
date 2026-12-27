@@ -1,15 +1,29 @@
 # In-game test checklist
 
 Deploy with `scripts/deploy.sh`, `/reload`, and turn on Lua errors (`/console scriptErrors 1` or BugSack).
-Do this on the bank alt, with Auctionator (and Subassembly) enabled.
+Do this on the bank alt, with the AH addons you normally use enabled, except where a check says otherwise.
 
-## The tab
-- [ ] Open the AH. A **FirstListing** tab sits after Auctionator's tabs at the bottom. Clicking it shows the panel inside the AH; clicking Browse or an Auctionator tab hides it.
-- [ ] Subassembly's planner still docks to the right of the AH, with no overlap.
+## The window
+- [ ] Open the AH with every other AH addon disabled: no Lua errors, the window opens, and scan, post and cancel work.
+- [ ] Drag it by the title bar, `/reload`, reopen the AH: it's where you left it. The X hides it until the next visit; `/fl show` or the **Show / Hide FirstListing** key brings it back. Closing the AH closes it.
+- [ ] With Profiteer: after a `/reload`, the first AH open puts the window over Profiteer's, it's still in front 3 seconds later, and it can be clicked. Clicking Profiteer brings Profiteer forward. The X leaves Profiteer and the AH open; closing Profiteer closes both.
+- [ ] With Profiteer, post and cancel from the window. **Check** a post that asks for confirmation: is Blizzard's prompt visible?
+- [ ] With Profiteer, start its full scan, then a FirstListing scan. **Check:** do both finish? (If not, FirstListing has to wait for it.)
 - [ ] Rows: every sellable item in your bags (no soulbound, quest or grey items), plus anything you have listed but no longer carry.
+- [ ] Where Subassembly docks with Profiteer open (probably off screen: its own fix).
+
+## The tab (needs Auctionator)
+- [ ] Settings has **Show as an Auction House tab**, off. Without Auctionator the checkbox isn't there.
+- [ ] Tick it: the window closes and a **FirstListing** tab sits after Auctionator's tabs. Clicking it shows the panel inside the AH; clicking Browse or an Auctionator tab hides it. Untick it: the window is back and the tab button is gone.
+- [ ] Ticked, with Profiteer: the window is used while Profiteer is up. Its **Blizzard AH** button moves FirstListing to the tab; going back to Profiteer brings the window back. A typed price survives, and no scan starts.
+- [ ] The Settings popup draws on top in the window and in the tab, also after a move.
+
+## Prices
+- [ ] An item with nothing listed: the tooltip names the addon the price came from.
+- [ ] "of the Bear" gear with nothing listed doesn't suggest the plain item's price.
 
 ## Scan
-- [ ] Clicking the FirstListing tab starts a scan by itself. Switch away and back within a minute: no second scan. The toolbar sits clear of the auctioneer portrait.
+- [ ] Opening the AH (or, with the tab option, selecting the tab) starts a scan by itself. Hide and show it within a minute: no second scan. The toolbar sits clear of the auctioneer portrait.
 - [ ] **Scan** shows "Scanning n/N", then every row has a status. No row stays *not scanned* unless the AH dropped it.
 - [ ] While it scans, click an item in Auctionator's Selling tab: both searches finish, nothing errors.
 - [ ] An item you're in front on says *front* and Ahead 0. Have an alt post one at your price: rescan says *undercut* with Ahead 1 (a newer auction at the same price sorts first).
