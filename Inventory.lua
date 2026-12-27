@@ -1,4 +1,4 @@
--- What can be posted (bags), what is listed (the owned-auctions list), Auctionator's price,
+-- What can be posted (bags), what is listed (the owned-auctions list),
 -- and the row model the tab draws: one row per item key. No frames here.
 local _, ns = ...
 local R = ns.Rules
@@ -162,60 +162,6 @@ function ns.AddToScan(key, price, quantity)
   return true
 end
 
--- ---------------------------------------------------------------------------------------------
--- Auctionator's price (per key; loads the item once if it isn't cached yet)
--- ---------------------------------------------------------------------------------------------
-local hist, loading = {}, {}
-function ns.HistPrice(key, link)
-  if hist[key] ~= nil then return hist[key] or nil end
-  local api = Auctionator and Auctionator.API and Auctionator.API.v1
-  if not (api and api.GetAuctionPriceByItemLink and link) then return nil end
-  local ok, price = pcall(api.GetAuctionPriceByItemLink, "FirstListing", link)
-  if ok and price then
-    hist[key] = price
-    return price
-  end
-  if not loading[key] and Item and Item.CreateFromItemLink then
-    loading[key] = true
-    local item = Item:CreateFromItemLink(link)
-    item:ContinueOnItemLoad(function()
-      local ok2, p = pcall(api.GetAuctionPriceByItemLink, "FirstListing", link)
-      hist[key] = (ok2 and p) or false
-      ns.Changed()
-    end)
-  end
-  return nil
-end
-
--- The reference price for bait when a scan is too thin to judge by: the median of
--- Auctionator's daily lows over its last 7 days of history, so one pumped (or crashed) day
--- doesn't move it. Falls back to Auctionator's current price. Auctionator's history isn't in
--- its public API, so every step is guarded.
-local REF_DAYS = 7
-local refs = {}
-function ns.RefPrice(key, itemKey, h)
-  if refs[key] ~= nil then return refs[key] or h end
-  local db = Auctionator and Auctionator.Database
-  local lows = {}
-  if db and db.GetPriceHistory and itemKey then
-    local id = itemKey.itemID
-    local keys = { tostring(id) }
-    if (itemKey.itemLevel or 0) > 0 then table.insert(keys, 1, "g:" .. id .. ":" .. itemKey.itemLevel) end
-    for _, dbKey in ipairs(keys) do
-      local ok, hist = pcall(db.GetPriceHistory, db, dbKey)
-      if ok and type(hist) == "table" and #hist > 0 then
-        for i = 1, math.min(REF_DAYS, #hist) do -- newest first
-          local low = tonumber(hist[i].minSeen)
-          if low and low > 0 then lows[#lows + 1] = low end
-        end
-        break
-      end
-    end
-  end
-  refs[key] = ns.Rules.Median(lows) or false
-  return refs[key] or h
-end
-
 -- Name and icon for a row (bags first, then the owned link, then the AH's item key info).
 local function describe(key, itemKey, link, icon)
   local name
@@ -252,13 +198,13 @@ function ns.BuildRows()
     if not ignored or s.showIgnored then
       local owned, prices = ns.OwnedFor(key)
       local scan = ns.scans[key]
-      local h = ns.HistPrice(key, k.link)
+      local h, histSource = ns.HistPrice(key, k.itemKey, k.link)
       local name, icon = describe(key, k.itemKey, k.link, k.icon)
       local row = {
         key = key, itemKey = k.itemKey, link = k.link, name = name, icon = icon, ignored = ignored,
         bags = bags[key] and bags[key].count or 0,
         qty = (ns.db and ns.db.qty[key]) or 1,
-        hist = h, listed = #owned > 0, scanned = scan ~= nil,
+        hist = h, histSource = histSource, listed = #owned > 0, scanned = scan ~= nil,
       }
       local by, byAuction = {}, {}
       if scan then
@@ -271,7 +217,7 @@ function ns.BuildRows()
         row.myBest = best
       end
       if ns.priceEdit[key] then row.price, row.priceSource = ns.priceEdit[key], "edit" end
-      if scan then row.bait = R.Bait(scan.results, ns.RefPrice(key, k.itemKey, h), s.baitPct, s.baitDepth) end
+      if scan then row.bait = R.Bait(scan.results, ns.RefPrice(key, k.itemKey, k.link, h), s.baitPct, s.baitDepth) end
       row.status = R.Status(row, s)
       row.targets = scan and R.CancelTargets(owned, by, s.maxItemsAhead, byAuction) or {}
       rows[#rows + 1] = row
@@ -322,5 +268,5 @@ function ns.Dump(filter)
   if not found then ns.Print("no row matches \"" .. filter .. "\".") end
 end
 
-ns.On("AUCTION_HOUSE_SHOW", function() ns.keep, refs = {}, {} end)
+ns.On("AUCTION_HOUSE_SHOW", function() ns.keep = {} end)
 ns.On("BAG_UPDATE_DELAYED", function() if ns.AHOpen() then ns.Changed() end end)

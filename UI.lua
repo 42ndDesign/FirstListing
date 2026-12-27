@@ -85,13 +85,13 @@ local function rowTooltip(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   if r.link then GameTooltip:SetHyperlink(r.link) else GameTooltip:SetText(r.name) end
   GameTooltip:AddLine(" ")
-  if r.hist then GameTooltip:AddDoubleLine("Auctionator price", ns.Money(r.hist), 1, 1, 1, 1, 1, 1) end
+  if r.hist then GameTooltip:AddDoubleLine(r.histSource .. " price", ns.Money(r.hist), 1, 1, 1, 1, 1, 1) end
   if r.priceSource == "front" then GameTooltip:AddLine("Post at = the front price.", 0.7, 0.7, 0.7)
-  elseif r.priceSource == "history" then GameTooltip:AddLine("Post at = Auctionator's price (no listings).", 0.7, 0.7, 0.7)
+  elseif r.priceSource == "history" then GameTooltip:AddLine("Post at = " .. r.histSource .. "'s price (no listings).", 0.7, 0.7, 0.7)
   elseif r.priceSource == "edit" then GameTooltip:AddLine("Post at = your price, until the next scan.", 0.7, 0.7, 0.7) end
   if r.bait then
     local b = r.bait
-    local where = b.source == "listings" and "where other sellers' supply starts" or "Auctionator's recent price"
+    local where = b.source == "listings" and "where other sellers' supply starts" or "recent price"
     GameTooltip:AddLine(("Bait: %d from other sellers at %s, below %d%% of %s (%s). Post Next skips this row."):format(
       b.units, ns.Money(b.front), ns.settings.baitPct, ns.Money(b.wall), where), 1, 0.3, 0.3, true)
   end
@@ -318,7 +318,7 @@ local function buildSettings(anchor)
       .. "is drawn in red and Post Next skips it.")
   p.depth = numberRow(-118, "Bait: up to (units)", "baitDepth",
     "Supply starts past this many of other sellers' units; fewer cheap units than this can be bait. "
-      .. "With this many or fewer listed, Auctionator's 7-day median low is used instead.")
+      .. "With this many or fewer listed, a recent price from your price addon is used instead, if you have one.")
 
   local close = button(p, "Close", 60, 20)
   close:SetPoint("BOTTOMRIGHT", -10, 10)

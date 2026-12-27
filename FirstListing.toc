@@ -3,12 +3,13 @@
 ## Notes: Keep the front listing on the Auction House: see where your auctions stand, post, cancel and collect AH mail from one tab.
 ## Author: 42nd Design
 ## Version: @project-version@
-## Dependencies: Auctionator
+## OptionalDeps: Auctionator, TradeSkillMaster, Countinghouse, ForeverProfiteer
 ## SavedVariables: FirstListingDB
 ## X-License: MIT
 
 Core.lua
 Rules.lua
+Prices.lua
 Inventory.lua
 Scanner.lua
 Actions.lua

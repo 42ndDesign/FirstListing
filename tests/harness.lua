@@ -95,7 +95,9 @@ function load_addon(files, api)
   _G.FirstListingDB = nil
   _G.C_AuctionHouse = nil
   _G.AuctionHouseFrame = nil
-  _G.Auctionator = nil
+  for _, name in ipairs({ "Auctionator", "TSM_API", "Countinghouse", "ForeverProfiteer", "LibStub", "C_Item", "Item" }) do
+    _G[name] = nil
+  end
   _G.C_AddOns = nil
   for k, v in pairs(api or {}) do _G[k] = v end
   local ns = {}

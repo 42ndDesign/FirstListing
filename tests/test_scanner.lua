@@ -1,5 +1,5 @@
 -- Scanner and Actions against a stubbed C_AuctionHouse.
-local FILES = { "Core.lua", "Rules.lua", "Inventory.lua", "Scanner.lua", "Actions.lua" }
+local FILES = { "Core.lua", "Rules.lua", "Prices.lua", "Inventory.lua", "Scanner.lua", "Actions.lua" }
 
 local ORE = { itemID = 2770, itemSuffix = 0, itemLevel = 0, battlePetSpeciesID = 0 }
 local SWORD = { itemID = 900, itemSuffix = 7, itemLevel = 20, battlePetSpeciesID = 0 }
@@ -59,6 +59,7 @@ local function setup(bagItems)
   local ns = load_addon(FILES, {
     C_AuctionHouse = AH,
     AuctionHouseFrame = ahFrame,
+    C_Item = { GetItemNameByID = function() return "Copper Ore" end },
     ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end },
     C_Container = {
       GetContainerNumSlots = function(bag) return bag == 0 and #(bagItems or {}) or 0 end,
