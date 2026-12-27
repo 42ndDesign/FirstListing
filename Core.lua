@@ -11,6 +11,7 @@ local DEFAULTS = {
     baitPct = 75,       -- other sellers' units below this % of where supply starts are bait
     baitDepth = 5,      -- supply "starts" past this many of other sellers' units
     showIgnored = false,
+    useTab = false,     -- show as a tab of Blizzard's AH (needs LibAHTab) instead of a window
   },
   ignore = {}, -- [itemKeyString] = true
   qty = {},    -- [itemKeyString] = how many to post
@@ -153,17 +154,18 @@ SlashCmdList.FIRSTLISTING = function(msg)
   if msg == "scan" then
     if ns.ScanAll then ns.ScanAll() end
   elseif msg == "show" then
-    if ns.ShowTab then ns.ShowTab() end
+    if ns.Show then ns.Show() end
   elseif msg == "trace" then
     if ns.Trace then ns.Trace.Toggle() end
   elseif msg:find("^dump") then
     ns.Dump(msg:match("^dump%s*(.*)$"))
   else
-    ns.Print("open the Auction House and pick the FirstListing tab. /fl scan scans every row; "
-      .. "/fl show opens the tab. /fl dump <name> prints an item's scan rows and your auctions. "
+    ns.Print("opens with the Auction House. /fl scan scans every row; "
+      .. "/fl show brings the window (or tab) back. /fl dump <name> prints an item's scan rows and your auctions. "
       .. "/fl trace records who sends AH requests (again to stop).")
   end
 end
 
 BINDING_HEADER_FIRSTLISTING = "FirstListing"
 BINDING_NAME_FIRSTLISTING_POSTNEXT = "Post Next"
+BINDING_NAME_FIRSTLISTING_TOGGLE = "Show / Hide FirstListing"

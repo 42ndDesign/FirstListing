@@ -252,3 +252,22 @@ test("paging continues until every one of my auctions has been seen", function()
   -- none of mine yet and others already beyond max: all of mine are undercut anyway
   eq(R.ShouldStopPaging({ resA(90, 1, 0, 9) }, 100, 0, owned), true)
 end)
+
+test("on screen: any part counts; parked far away or not laid out doesn't", function()
+  local on = ns.Rules.OnScreen
+  eq(on(16, 800, 900, 400, 1920, 1080), true)
+  eq(on(-700, 100, 900, 400, 1920, 1080), true, "partly off")
+  eq(on(100000, 100800, 101080, 100500, 1920, 1080), false, "parked")
+  eq(on(-900, -100, 900, 400, 1920, 1080), false, "off the left edge")
+  eq(on(nil, nil, nil, nil, 1920, 1080), nil, "no layout yet")
+end)
+
+test("host: the tab only when wanted, available and on screen", function()
+  for _, w in ipairs({ true, false }) do
+    for _, a in ipairs({ true, false }) do
+      for _, o in ipairs({ true, false }) do
+        eq(ns.Rules.Host(w, a, o), (w and a and o) and "tab" or "window")
+      end
+    end
+  end
+end)

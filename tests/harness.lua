@@ -46,19 +46,69 @@ function advance(dt)
 end
 
 -- ---------------------------------------------------------------------------------------------
--- A frame stub good enough for event registration and the scripts Core.lua uses.
+-- A frame stub: events, scripts (HookScript chains), parents, visibility (OnShow / OnHide fire when
+-- a frame really appears or disappears, through its parents too) and points. Any other Capitalized
+-- method exists and does nothing.
 -- ---------------------------------------------------------------------------------------------
 local eventFrames = {}
-local function frameStub()
-  local f = { scripts = {}, events = {}, shown = true }
+local function noop() end
+local stubMeta = { __index = function(_, k) if type(k) == "string" and k:find("^%u") then return noop end end }
+
+function newFrame(parent)
+  local f = setmetatable({ scripts = {}, events = {}, children = {}, points = {}, shown = true }, stubMeta)
+  local function visible(x)
+    while x do
+      if not x.shown then return false end
+      x = x.parent
+    end
+    return true
+  end
+  local function tree(x, out)
+    out[#out + 1] = { x, visible(x) }
+    for _, c in ipairs(x.children) do tree(c, out) end
+    return out
+  end
+  local function change(fn)
+    local before = tree(f, {})
+    fn()
+    for _, e in ipairs(before) do
+      local x, was = e[1], e[2]
+      local is = visible(x)
+      local s = is ~= was and x.scripts[is and "OnShow" or "OnHide"]
+      if s then s(x) end
+    end
+  end
   function f:RegisterEvent(e) self.events[e] = true end
   function f:UnregisterEvent(e) self.events[e] = nil end
   function f:UnregisterAllEvents() self.events = {} end
   function f:SetScript(k, fn) self.scripts[k] = fn end
-  function f:HookScript(k, fn) self.scripts[k] = fn end
-  function f:Show() self.shown = true end
-  function f:Hide() self.shown = false end
+  function f:HookScript(k, fn)
+    local old = self.scripts[k]
+    self.scripts[k] = old and function(...) old(...); fn(...) end or fn
+  end
+  function f:Show() change(function() self.shown = true end) end
+  function f:Hide() change(function() self.shown = false end) end
+  function f:SetShown(on) if on then self:Show() else self:Hide() end end
   function f:IsShown() return self.shown end
+  function f:IsVisible() return visible(self) end
+  function f:GetParent() return self.parent end
+  function f:SetParent(p)
+    change(function()
+      if self.parent then
+        for i, c in ipairs(self.parent.children) do
+          if c == self then table.remove(self.parent.children, i) break end
+        end
+      end
+      self.parent = p
+      if p then p.children[#p.children + 1] = self end
+    end)
+  end
+  function f:ClearAllPoints() self.points = {} end
+  function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
+  function f:GetPoint() return unpack(self.points[1] or {}, 1, 5) end
+  function f:CreateFontString() return newFrame(self) end
+  function f:CreateTexture() return newFrame(self) end
+  if parent then f:SetParent(parent) end
   eventFrames[#eventFrames + 1] = f
   return f
 end
@@ -79,7 +129,12 @@ function load_addon(files, api)
   }
   _G.GetTime = function() return clock end
   _G.time = function() return math.floor(clock) end
-  _G.CreateFrame = function() return frameStub() end
+  _G.CreateFrame = function(_, name, parent)
+    local f = newFrame(parent)
+    if name then _G[name] = f end
+    return f
+  end
+  _G.UIParent = newFrame()
   _G.print = _G.print
   _G.issecretvalue = nil
   _G.InCombatLockdown = function() return false end

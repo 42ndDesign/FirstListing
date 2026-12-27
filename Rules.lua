@@ -200,6 +200,17 @@ function Rules.ShouldStopPaging(results, myBest, maxAhead, ownedIDs)
   return false
 end
 
+-- Whether any of a frame (edges in screen units) is on the screen; nil while an edge isn't known.
+function Rules.OnScreen(left, right, top, bottom, screenW, screenH)
+  if not (left and right and top and bottom and screenW and screenH) then return nil end
+  return right > 0 and left < screenW and top > 0 and bottom < screenH
+end
+
+-- Where the content goes: "tab" or "window".
+function Rules.Host(tabWanted, tabAvailable, ahOnScreen)
+  return tabWanted and tabAvailable and ahOnScreen and "tab" or "window"
+end
+
 -- "1g 2s 3c", "2s", "15" (copper) -> copper; nil when empty, unreadable or zero.
 function Rules.ParseMoney(text)
   if type(text) ~= "string" then return nil end

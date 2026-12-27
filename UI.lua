@@ -1,6 +1,5 @@
--- The FirstListing tab: registered with LibAHTab (Auctionator ships it) so it sits with
--- Auctionator's tabs at the bottom of the AH and draws inside AuctionHouseFrame. Without
--- LibAHTab it falls back to a panel docked right of the AH.
+-- What FirstListing shows: the toolbar, the rows and the settings popup, built once as one frame.
+-- Window.lua decides where it goes (its own window, or an AH tab).
 -- Top: Scan, progress, Post Next, settings, show ignored. Below: one row per item.
 local _, ns = ...
 
@@ -320,6 +319,20 @@ local function buildSettings(anchor)
     "Supply starts past this many of other sellers' units; fewer cheap units than this can be bait. "
       .. "With this many or fewer listed, a recent price from your price addon is used instead, if you have one.")
 
+  -- only when LibAHTab is loaded (Sync)
+  p.tab = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
+  p.tab:SetSize(22, 22)
+  p.tab:SetPoint("TOPLEFT", 10, -142)
+  local tl = text(p.tab, "GameFontNormalSmall")
+  tl:SetPoint("LEFT", p.tab, "RIGHT", 2, 0)
+  tl:SetText("Show as an Auction House tab")
+  p.tab:SetScript("OnClick", function(self)
+    ns.settings.useTab = self:GetChecked() and true or false
+    ns.PlaceContent()
+  end)
+  tip(p.tab, "Show as an Auction House tab", "A tab at the bottom of Blizzard's Auction House instead of a "
+    .. "window. While another addon keeps Blizzard's window off screen, the window is used.")
+
   local close = button(p, "Close", 60, 20)
   close:SetPoint("BOTTOMRIGHT", -10, 10)
   close:SetScript("OnClick", function() p:Hide() end)
@@ -333,15 +346,21 @@ local function buildSettings(anchor)
     self.maxAhead:SetText(ns.settings.maxItemsAhead)
     self.pct:SetText(ns.settings.baitPct)
     self.depth:SetText(ns.settings.baitDepth)
+    self.tab:SetChecked(ns.settings.useTab)
+    self.tab:SetShown(ns.TabAvailable())
+    self:SetHeight(ns.TabAvailable() and 206 or 178)
   end
-  p:SetScript("OnShow", function(self) self:Sync() end)
+  p:SetScript("OnShow", function(self)
+    self:SetFrameStrata("DIALOG") -- moving to another host may have changed it
+    self:Sync()
+  end)
   return p
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- The frame
 -- ---------------------------------------------------------------------------------------------
-local function build(parent)
+function ns.BuildContent(parent)
   frame = CreateFrame("Frame", "FirstListingFrame", parent)
   frame:EnableMouseWheel(true)
 
@@ -410,58 +429,7 @@ local function build(parent)
   frame.empty:SetPoint("CENTER")
   frame.empty:SetText("Nothing to post: no sellable items in your bags and no auctions listed.")
 
-  frame:SetScript("OnShow", function()
-    refresh()
-    -- after the owned list read on AH open has had a moment
-    C_Timer.After(0.6, function() if frame:IsVisible() then ns.AutoScan() end end)
-  end)
-  frame:SetScript("OnSizeChanged", function() refresh() end)
+  frame:SetScript("OnShow", refresh)
+  frame:SetScript("OnSizeChanged", refresh)
+  return frame
 end
-
--- ---------------------------------------------------------------------------------------------
--- Placement: an AH tab (LibAHTab), or a docked panel without it
--- ---------------------------------------------------------------------------------------------
-local TAB_ID = "FirstListing"
-local placed = false
-
-local function place()
-  if placed or not AuctionHouseFrame then return end
-  placed = true
-  local lib = LibStub and LibStub("LibAHTab-1-0", true)
-  if lib then
-    build(AuctionHouseFrame)
-    -- the same content area as Auctionator's tabs
-    frame:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 4, -26)
-    frame:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -4, 27)
-    lib:CreateTab(TAB_ID, frame, "FirstListing", "FirstListing")
-    ns.tabMode = "tab"
-  else
-    build(UIParent)
-    frame:SetSize(840, 500)
-    frame:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, 0)
-    local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.05, 0.05, 0.05, 0.92)
-    ns.tabMode = "panel"
-    AuctionHouseFrame:HookScript("OnHide", function() frame:Hide() end)
-  end
-end
-
-function ns.ShowTab()
-  if not ns.AHOpen() then return ns.Print("open the Auction House first.") end
-  place()
-  if ns.tabMode == "tab" then
-    LibStub("LibAHTab-1-0"):SetSelected(TAB_ID)
-  else
-    frame:Show()
-  end
-end
-
-ns.On("AUCTION_HOUSE_SHOW", function()
-  -- next frame, so Auctionator's tabs come first
-  C_Timer.After(0, function()
-    place()
-    if ns.tabMode == "panel" then frame:Show() end
-    refresh()
-  end)
-end)
