@@ -1,0 +1,82 @@
+{
+  "planPath": "docs/superpowers/plans/2026-12-27-standalone-window.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Task 1: Price sources",
+      "status": "pending",
+      "blockedBy": [],
+      "description": "**Goal:** Prices come from whichever price addon is installed, and Auctionator is no longer required.\n\n**Files:**\n- Create: `Prices.lua`\n- Create: `tests/test_prices.lua`\n- Modify: `Inventory.lua` (Auctionator code moves out; rows gain `histSource`)\n- Modify: `UI.lua` (text names the source)\n- Modify: `FirstListing.toc`\n- Modify: `tests/harness.lua`\n- Modify: `tests/test_mail.lua`\n- Modify: `tests/test_scanner.lua`\n\n**Acceptance Criteria:**\n- [ ] Auctionator, TSM, Countinghouse and Profiteer each work alone, in that order; errors fall through\n- [ ] A suffixed item never gets a base-item price from an ID-only source or an inexact Auctionator price\n- [ ] Nothing is cached until the item is loaded; caches clear on `AUCTION_HOUSE_SHOW`\n- [ ] The toc has no `Dependencies` line\n\n**Verify:** `uv run --with lupa python3 tests/run.py` and `uv run --with lupa python3 tests/syntax.py` \u2192 0 failed, `syntax ok`\n\nFull steps are in the plan.",
+      "metadata": {
+        "files": [
+          "Prices.lua",
+          "tests/test_prices.lua",
+          "Inventory.lua",
+          "UI.lua",
+          "FirstListing.toc",
+          "tests/harness.lua",
+          "tests/test_mail.lua",
+          "tests/test_scanner.lua"
+        ],
+        "verifyCommand": "uv run --with lupa python3 tests/run.py && uv run --with lupa python3 tests/syntax.py",
+        "acceptanceCriteria": [
+          "Auctionator, TSM, Countinghouse and Profiteer each work alone, in that order; errors fall through",
+          "A suffixed item never gets a base-item price from an ID-only source or an inexact Auctionator price",
+          "Nothing is cached until the item is loaded; caches clear on `AUCTION_HOUSE_SHOW`",
+          "The toc has no `Dependencies` line"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "subject": "Task 2: Window and optional tab",
+      "status": "pending",
+      "blockedBy": [
+        1
+      ],
+      "description": "**Goal:** FirstListing opens in its own window, or in an AH tab when that is wanted and possible.\n\n**Files:**\n- Create: `Window.lua`\n- Create: `tests/test_window.lua`\n- Modify: `Rules.lua` (`OnScreen`, `Host`)\n- Modify: `UI.lua` (builds the content; placement moves out; tab checkbox)\n- Modify: `Core.lua` (`useTab`, slash help, binding name)\n- Modify: `Bindings.xml`\n- Modify: `FirstListing.toc`\n- Modify: `tests/harness.lua` (frame stub with parents and visibility)\n- Modify: `tests/test_rules.lua`\n\n**Acceptance Criteria:**\n- [ ] The window opens with the AH and closes with it; the X lasts for the visit\n- [ ] The tab is used only when `useTab` is on, LibAHTab is loaded and Blizzard's frame is on screen\n- [ ] Moving between hosts never starts a scan and keeps typed prices\n- [ ] The dragged position is saved and restored\n- [ ] LibAHTab is given the holder, never the content\n\n**Verify:** `uv run --with lupa python3 tests/run.py` and `uv run --with lupa python3 tests/syntax.py` \u2192 0 failed, `syntax ok`\n\nFull steps are in the plan.",
+      "metadata": {
+        "files": [
+          "Window.lua",
+          "tests/test_window.lua",
+          "Rules.lua",
+          "UI.lua",
+          "Core.lua",
+          "Bindings.xml",
+          "FirstListing.toc",
+          "tests/harness.lua",
+          "tests/test_rules.lua"
+        ],
+        "verifyCommand": "uv run --with lupa python3 tests/run.py && uv run --with lupa python3 tests/syntax.py",
+        "acceptanceCriteria": [
+          "The window opens with the AH and closes with it; the X lasts for the visit",
+          "The tab is used only when `useTab` is on, LibAHTab is loaded and Blizzard's frame is on screen",
+          "Moving between hosts never starts a scan and keeps typed prices",
+          "The dragged position is saved and restored",
+          "LibAHTab is given the holder, never the content"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "subject": "Task 3: Docs and in-game check",
+      "status": "pending",
+      "blockedBy": [
+        2
+      ],
+      "description": "**Goal:** The README and checklist match the new behavior, and the user can test it in game.\n\n**Files:**\n- Modify: `README.md`\n- Modify: `docs/TESTING.md`\n\n**Acceptance Criteria:**\n- [ ] The README says no other AH addon is required\n- [ ] The checklist covers the window, the tab, prices and Profiteer\n\n**Verify:** `uv run --with lupa python3 tests/run.py` and `uv run --with lupa python3 tests/syntax.py` \u2192 unchanged from Task 2; then the user goes through `docs/TESTING.md`\n\nFull steps are in the plan.",
+      "metadata": {
+        "files": [
+          "README.md",
+          "docs/TESTING.md"
+        ],
+        "verifyCommand": "uv run --with lupa python3 tests/run.py && uv run --with lupa python3 tests/syntax.py",
+        "acceptanceCriteria": [
+          "The README says no other AH addon is required",
+          "The checklist covers the window, the tab, prices and Profiteer"
+        ]
+      }
+    }
+  ],
+  "lastUpdated": "2026-12-27T13:08:52-08:00"
+}
