@@ -69,6 +69,12 @@ test("window: LibAHTab alone doesn't bring the tab; the option is off by default
   eq(content():GetParent(), win()); eq(st.created, nil)
 end)
 
+test("window: the X is in front of the window", function()
+  local _, st = setup()
+  st.open()
+  truthy(win().close:GetFrameLevel() > win():GetFrameLevel())
+end)
+
 test("window: the X lasts for this visit", function()
   local ns, st = setup()
   st.open()

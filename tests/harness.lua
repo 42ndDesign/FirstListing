@@ -108,6 +108,14 @@ function newFrame(parent)
   function f:GetPoint() return unpack(self.points[1] or {}, 1, 5) end
   function f:CreateFontString() return newFrame(self) end
   function f:CreateTexture() return newFrame(self) end
+  -- a child starts one level above its parent and moves with it
+  f.level = parent and parent.level and parent.level + 1 or 0
+  function f:GetFrameLevel() return self.level end
+  function f:SetFrameLevel(n)
+    local by = n - self.level
+    self.level = n
+    for _, c in ipairs(self.children) do c:SetFrameLevel(c.level + by) end
+  end
   if parent then f:SetParent(parent) end
   eventFrames[#eventFrames + 1] = f
   return f
@@ -129,8 +137,9 @@ function load_addon(files, api)
   }
   _G.GetTime = function() return clock end
   _G.time = function() return math.floor(clock) end
-  _G.CreateFrame = function(_, name, parent)
+  _G.CreateFrame = function(_, name, parent, template)
     local f = newFrame(parent)
+    if template == "UIPanelCloseButton" then f.level = 510 end -- the template's own fixed level
     if name then _G[name] = f end
     return f
   end

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.1
+
+- **The X closes the window.** It was hidden behind the window, so you couldn't click it.
+
 ## v0.1.0
 
 First release.

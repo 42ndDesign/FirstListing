@@ -82,6 +82,7 @@ local function makeWindow()
 
   window.close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   window.close:SetPoint("TOPRIGHT", 0, 0)
+  window.close:SetFrameLevel(window:GetFrameLevel() + 10) -- its template sets a fixed level, below ours
   window.close:SetScript("OnClick", closeWindow)
 end
 
