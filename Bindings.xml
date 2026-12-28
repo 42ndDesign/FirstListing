@@ -2,7 +2,7 @@
   <Binding name="FIRSTLISTING_POSTNEXT" header="FIRSTLISTING" category="ADDONS">
     FirstListing_PostNext()
   </Binding>
-  <Binding name="FIRSTLISTING_TOGGLE" header="FIRSTLISTING" category="ADDONS">
+  <Binding name="FIRSTLISTING_TOGGLE" category="ADDONS">
     FirstListing_Toggle()
   </Binding>
 </Bindings>
