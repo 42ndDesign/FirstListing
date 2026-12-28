@@ -1,3 +1,7 @@
 __pycache__/
 .release/
 *.zip
+.DS_Store
+Thumbs.db
+.superpowers/
+.addon-ci

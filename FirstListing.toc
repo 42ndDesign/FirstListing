@@ -4,8 +4,10 @@
 ## Author: 42nd Design
 ## Version: @project-version@
 ## OptionalDeps: Auctionator, TradeSkillMaster, Countinghouse, ForeverProfiteer
+## IconTexture: Interface\AddOns\FirstListing\media\icon
 ## SavedVariables: FirstListingDB
 ## X-License: MIT
+## X-Website: https://github.com/42ndDesign/FirstListing
 
 Core.lua
 Rules.lua

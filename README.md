@@ -9,8 +9,13 @@ No other auction addon is required. With Auctionator, TSM, Countinghouse or Fore
 installed, it asks them for a price when an item has nothing listed. With Auctionator it can also
 sit in a tab at the bottom of Blizzard's Auction House (Settings > Show as an Auction House tab).
 
+- Player-facing description: `docs/CURSEFORGE_DESCRIPTION.md`
+- Releasing: `docs/PUBLISHING.md`
 - Design: `docs/superpowers/specs/2026-12-01-firstlisting-design.md`
 - Window and price sources: `docs/superpowers/specs/2026-12-27-standalone-window-design.md`
 - In-game checklist: `docs/TESTING.md`
 - Tests: `uv run --with lupa python3 tests/run.py` and `uv run --with lupa python3 tests/syntax.py`
 - Deploy to the game (WSL): `scripts/deploy.sh`, then `/reload`
+- Lint: `luacheck $(git ls-files '*.lua')`
+
+MIT © 2026 42nd Design LLC.

@@ -163,7 +163,7 @@ function ns.AddToScan(key, price, quantity)
 end
 
 -- Name and icon for a row (bags first, then the owned link, then the AH's item key info).
-local function describe(key, itemKey, link, icon)
+local function describe(_, itemKey, link, icon)
   local name
   if link then name = link:match("%[(.-)%]") end
   local AH = C_AuctionHouse
