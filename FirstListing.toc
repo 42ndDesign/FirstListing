@@ -8,6 +8,7 @@
 ## SavedVariables: FirstListingDB
 ## X-License: MIT
 ## X-Website: https://github.com/42ndDesign/FirstListing
+## X-Curse-Project-ID: 1910918
 
 Core.lua
 Rules.lua

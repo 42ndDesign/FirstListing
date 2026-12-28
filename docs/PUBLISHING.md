@@ -18,8 +18,7 @@
 3. Submit for moderation.
 
 ## 3. Hook up automatic uploads
-1. Add the project ID to `FirstListing.toc`, under `X-Website`: `## X-Curse-Project-ID: <id>`.
-   Without it, a tag still makes a GitHub release but nothing goes to CurseForge.
+1. Project ID **1910918** is already in `FirstListing.toc`: `## X-Curse-Project-ID: 1910918`
 2. API token: https://legacy.curseforge.com/account/api-tokens
 3. GitHub repo → Settings → Secrets and variables → Actions → `CF_API_KEY` = the token.
 4. Commit, then:
