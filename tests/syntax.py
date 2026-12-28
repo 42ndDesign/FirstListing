@@ -5,7 +5,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 lua = lua51.LuaRuntime()
 check = lua.eval("function(src, name) local f, err = loadstring(src, name); return err end")
 bad = 0
-for p in sorted(root.glob("*.lua")):
+for p in sorted(q for q in root.glob("*.lua") if q.is_file()):  # CI has a .lua/ folder
     err = check(p.read_text(), "@" + p.name)
     if err:
         bad += 1
