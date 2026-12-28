@@ -27,7 +27,7 @@
    git tag v0.1.0
    git push origin main v0.1.0
    ```
-5. Watch **Actions**: the packager builds `FirstListing-v0.1.0.zip`, makes a GitHub release and
+5. Watch **Actions**: the packager builds `FirstListing-v0.1.0-forever.zip`, makes a GitHub release and
    uploads to CurseForge with `CHANGELOG.md` as the notes. Check the file shows game version
    **1.60.1 (Forever)**; if not, set it by hand or add `with: { args: -g 1.60.1 }` to the packager step.
 
