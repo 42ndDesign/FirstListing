@@ -1,4 +1,4 @@
-local ns = load_addon({ "Core.lua", "Rules.lua", "Prices.lua", "Inventory.lua", "Mail.lua" })
+local ns = load_addon({ "Core.lua", "Rules.lua", "Protected.lua", "Prices.lua", "Inventory.lua", "Mail.lua" })
 local M = ns.Mail
 
 local G = {
@@ -47,7 +47,7 @@ local function mailbox(letters, free)
     C_Container = { GetContainerNumFreeSlots = function(bag) return bag == 0 and free.n or 0 end },
   }
   for k, v in pairs(G) do api[k] = v end
-  local ns = load_addon({ "Core.lua", "Rules.lua", "Prices.lua", "Inventory.lua", "Mail.lua" }, api)
+  local ns = load_addon({ "Core.lua", "Rules.lua", "Protected.lua", "Prices.lua", "Inventory.lua", "Mail.lua" }, api)
   fire("ADDON_LOADED", "FirstListing")
   fire("MAIL_SHOW")
   return ns

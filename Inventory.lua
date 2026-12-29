@@ -208,6 +208,9 @@ function ns.BuildRows()
       }
       local by, byAuction = {}, {}
       if scan then
+        ns.MarkProtected(scan.results)
+        row.held = R.HeldPrice(scan.results)
+        row.front = scan.results[1]
         by, byAuction = R.ItemsAhead(scan.results, scan.full, prices)
         local a = R.RowAhead(by)
         if a then row.myBest, row.ahead, row.partial = a.price, a.ahead, a.partial end
@@ -217,9 +220,9 @@ function ns.BuildRows()
         row.myBest = best
       end
       if ns.priceEdit[key] then row.price, row.priceSource = ns.priceEdit[key], "edit" end
-      if scan then row.bait = R.Bait(scan.results, ns.RefPrice(key, k.itemKey, k.link, h), s.baitPct, s.baitDepth) end
+      if scan and not row.held then row.bait = R.Bait(scan.results, ns.RefPrice(key, k.itemKey, k.link, h), s.baitPct, s.baitDepth) end
       row.status = R.Status(row, s)
-      row.targets = scan and R.CancelTargets(owned, by, s.maxItemsAhead, byAuction) or {}
+      row.targets = scan and not row.held and R.CancelTargets(owned, by, s.maxItemsAhead, byAuction) or {}
       rows[#rows + 1] = row
     end
   end
@@ -252,7 +255,9 @@ function ns.Dump(filter)
         ns.Print(("  scan: %d rows, full=%s"):format(#scan.results, tostring(scan.full)))
         for i, x in ipairs(scan.results) do
           if i > 15 then ns.Print("  ...") break end
-          ns.Print(("  %d. %s x%d mine=%d id=%s"):format(i, ns.Money(x.unit), x.quantity, x.mine, tostring(x.auctionID)))
+          ns.Print(("  %d. %s x%d mine=%d id=%s sellers=%s/%s account=%s protected=%s"):format(i, ns.Money(x.unit),
+            x.quantity, x.mine, tostring(x.auctionID), table.concat(x.sellers or {}, ","), tostring(x.sellerCount),
+            tostring(x.account), tostring(x.friend)))
         end
       else
         ns.Print("  not scanned")

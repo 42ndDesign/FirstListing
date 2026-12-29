@@ -20,6 +20,7 @@ local SEARCH_TRIES = 2    -- searches sent per item before giving up on it
 local KEYINFO_WAIT = 3    -- seconds to wait for the item key's info
 local OWNED_TIMEOUT = 5
 local MAX_MORE = 20       -- "more rows" requests per item
+local NAMES_WAIT = 0.5    -- seconds to wait for seller names that come after the listings
 
 local pump, queueRows
 
@@ -104,8 +105,10 @@ end)
 -- ---------------------------------------------------------------------------------------------
 -- Searches
 -- ---------------------------------------------------------------------------------------------
+local finishSearch
 local function giveUp(cur)
   if S.current ~= cur then return end
+  if cur.have then return finishSearch(cur, cur.have.results, cur.have.full) end
   S.done = S.done + 1
   finishStep()
 end
@@ -148,11 +151,27 @@ local function startSearch(key, itemKey)
   go()
 end
 
-local function finishSearch(cur, results, full)
+function finishSearch(cur, results, full)
   ns.scans[cur.key] = { results = results, full = full, t = time() }
   ns.priceEdit[cur.key] = nil
   S.done = S.done + 1
   finishStep()
+end
+
+-- The listings are in but the sellers' names that matter aren't: wait a moment and look again,
+-- then search once more, then go on without. True while there's something to wait for.
+local function waitForNames(cur, results, full)
+  cur.have = { results = results, full = full }
+  if cur.names == nil then
+    cur.names = "waiting"
+    guard(cur, NAMES_WAIT, function() cur.names = "waited"; cur.read(cur) end)
+  elseif cur.names == "waited" then
+    cur.names = "asked"
+    send(cur)
+  elseif cur.names == "asked" then
+    return false
+  end
+  return true
 end
 
 -- Rows read so far; whether to ask for more.
@@ -162,10 +181,12 @@ local function handleResults(cur, results, has, full, quantity, requestMore)
     if cur.tries < SEARCH_TRIES + 1 then
       send(cur)
     else
-      finishSearch(cur, results, full)
+      local have = cur.have or { results = results, full = full }
+      finishSearch(cur, have.results, have.full)
     end
     return
   end
+  ns.MarkProtected(results)
   local _, _, myBest, ownedIDs = ns.OwnedFor(cur.key)
   if not full and cur.more < MAX_MORE
     and not R.ShouldStopPaging(results, myBest, ns.settings.maxItemsAhead, ownedIDs) then
@@ -178,25 +199,45 @@ local function handleResults(cur, results, has, full, quantity, requestMore)
     end)
     return
   end
+  if ns.NeedsNames(results, myBest ~= nil) and waitForNames(cur, results, full) then return end
   finishSearch(cur, results, full)
 end
 
-ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
-  local cur = S.current
-  if not (cur and cur.kind == "search" and cur.isCommodity and cur.itemKey.itemID == itemID) then return end
-  local AH = api()
+local function readCommodity(cur)
+  local AH, itemID = api(), cur.itemKey.itemID
   local results = {}
   for i = 1, AH.GetNumCommoditySearchResults(itemID) or 0 do
     local r = AH.GetCommoditySearchResultInfo(itemID, i)
     if r then
       local row = R.FromCommodity(r)
-      if row.unit > 0 then results[#results + 1] = row end
+      if row.unit > 0 then results[#results + 1] = ns.ReadSellers(r, row) end
     end
   end
   local has = AH.HasSearchResults(AH.MakeItemKey(itemID))
   local full = AH.HasFullCommoditySearchResults(itemID)
   local quantity = AH.GetCommoditySearchResultsQuantity(itemID) or 0
   handleResults(cur, results, has, full, quantity, function() AH.RequestMoreCommoditySearchResults(itemID) end)
+end
+
+local function readItem(cur)
+  local AH, itemKey = api(), cur.itemKey
+  local results = {}
+  for i = 1, AH.GetNumItemSearchResults(itemKey) or 0 do
+    local r = AH.GetItemSearchResultInfo(itemKey, i)
+    local row = r and R.FromItem(r, cur.key)
+    if row then results[#results + 1] = ns.ReadSellers(r, row) end
+  end
+  local has = AH.HasSearchResults(itemKey)
+  local full = AH.HasFullItemSearchResults(itemKey)
+  local quantity = AH.GetItemSearchResultsQuantity(itemKey) or 0
+  handleResults(cur, results, has, full, quantity, function() AH.RequestMoreItemSearchResults(itemKey) end)
+end
+
+ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
+  local cur = S.current
+  if not (cur and cur.kind == "search" and cur.isCommodity and cur.itemKey.itemID == itemID) then return end
+  cur.read = readCommodity
+  readCommodity(cur)
 end)
 
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
@@ -204,17 +245,8 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
   if not (cur and cur.kind == "search" and not cur.isCommodity and itemKey and R.KeyString(itemKey) == cur.key) then
     return
   end
-  local AH = api()
-  local results = {}
-  for i = 1, AH.GetNumItemSearchResults(itemKey) or 0 do
-    local r = AH.GetItemSearchResultInfo(itemKey, i)
-    local row = r and R.FromItem(r, cur.key)
-    if row then results[#results + 1] = row end
-  end
-  local has = AH.HasSearchResults(itemKey)
-  local full = AH.HasFullItemSearchResults(itemKey)
-  local quantity = AH.GetItemSearchResultsQuantity(itemKey) or 0
-  handleResults(cur, results, has, full, quantity, function() AH.RequestMoreItemSearchResults(itemKey) end)
+  cur.read = readItem
+  readItem(cur)
 end)
 
 -- ---------------------------------------------------------------------------------------------

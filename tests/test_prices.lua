@@ -12,7 +12,7 @@ local function setup(globals)
     Item = { CreateFromItemLink = item, CreateFromItemID = item },
   }
   for k, v in pairs(globals or {}) do api[k] = v end
-  return load_addon({ "Core.lua", "Rules.lua", "Prices.lua" }, api), names, waiting
+  return load_addon({ "Core.lua", "Rules.lua", "Protected.lua", "Prices.lua" }, api), names, waiting
 end
 
 local function auctionator(price, exact, lows)

@@ -1,5 +1,5 @@
 -- Scanner and Actions against a stubbed C_AuctionHouse.
-local FILES = { "Core.lua", "Rules.lua", "Prices.lua", "Inventory.lua", "Scanner.lua", "Actions.lua" }
+local FILES = { "Core.lua", "Rules.lua", "Protected.lua", "Prices.lua", "Inventory.lua", "Scanner.lua", "Actions.lua" }
 
 local ORE = { itemID = 2770, itemSuffix = 0, itemLevel = 0, battlePetSpeciesID = 0 }
 local SWORD = { itemID = 900, itemSuffix = 7, itemLevel = 20, battlePetSpeciesID = 0 }
@@ -609,4 +609,69 @@ test("bait: thin listings use the median of Auctionator's recent daily lows", fu
   scanOre(ns, st, { { unitPrice = 80, quantity = 1 }, { unitPrice = 110, quantity = 2 } })
   eq(ns.RowFor(ORE_KEY).bait, nil, "80 is above 75% of the median 100 (but below 75% of the pumped 400)")
   _G.Auctionator = nil
+end)
+
+-- Protected sellers -------------------------------------------------------------------------
+local function oreBag() return { { itemID = 2770, stackCount = 5, hyperlink = "[Copper Ore]", quality = 1 } } end
+local function scanOre(rows, protect, owned)
+  local ns, _, st = setup(oreBag())
+  if protect then ns.Protect(protect) end
+  st.owned = owned or {}
+  st.commodity[2770] = { rows = rows, full = true }
+  ns.Scanner.ScanAll({ oreRow(ns) })
+  fire("OWNED_AUCTIONS_UPDATED"); advance(0.1)
+  fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
+  return ns, st
+end
+local function by(name, price) return { unitPrice = price, quantity = 2, owners = { name }, totalNumberOfOwners = 1 } end
+
+test("protected scan: friend in front holds the row; taking them off the list frees it at once", function()
+  local ns = scanOre({ by("Bob Smith", 100), by("Some One", 100) }, "Bob Smith")
+  local r = ns.RowFor(ORE_KEY)
+  eq(r.status, "protected"); eq(r.held, 100); eq(ns.Rules.PickNext(ns.BuildRows()), nil)
+  ns.Unprotect("Bob Smith")
+  eq(ns.RowFor(ORE_KEY).status, "notListed")
+end)
+
+test("protected scan: a stranger ahead of the friend, and I can take the front", function()
+  local ns = scanOre({ by("Some One", 90), by("Bob Smith", 100) }, "Bob Smith")
+  local r = ns.RowFor(ORE_KEY)
+  eq(r.status, "notListed"); eq(r.price, 90); eq(ns.Rules.PickNext(ns.BuildRows()).key, ORE_KEY)
+end)
+
+test("protected scan: listed behind the friend, nothing to cancel", function()
+  local mine = { unitPrice = 100, quantity = 1, owners = { "player" }, totalNumberOfOwners = 1, numOwnerItems = 1, containsOwnerItem = true, auctionID = 5 }
+  local owned = { { auctionID = 5, itemKey = ORE, buyoutAmount = 100, quantity = 1, status = 0 } }
+  local r = scanOre({ by("Bob Smith", 100), mine }, "Bob Smith", owned).RowFor(ORE_KEY)
+  eq(r.status, "protected"); eq(#r.targets, 0); eq(r.ahead, 0)
+  r = scanOre({ by("Some One", 100), by("Bob Smith", 100), mine }, "Bob Smith", owned).RowFor(ORE_KEY)
+  eq(r.status, "undercut"); eq(#r.targets, 1); eq(r.ahead, 2)
+end)
+
+test("protected scan: names that come late are waited for", function()
+  local rows = { { unitPrice = 100, quantity = 2, owners = {}, totalNumberOfOwners = 1 } }
+  local ns, st = scanOre(rows, "Bob Smith")
+  eq(ns.scans[ORE_KEY], nil, "waiting")
+  rows[1].owners = { "Bob Smith" }
+  advance(0.6)
+  eq(ns.RowFor(ORE_KEY).status, "protected"); eq(#st.sent, 1)
+end)
+
+test("protected scan: no name after one more search: goes on, as a stranger", function()
+  local ns, st = scanOre({ { unitPrice = 100, quantity = 2, owners = {}, totalNumberOfOwners = 1 } }, "Bob Smith")
+  advance(0.6)
+  eq(#st.sent, 2)
+  fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
+  eq(ns.RowFor(ORE_KEY).status, "notListed")
+end)
+
+test("protected scan: the second search gets no answer: the first answer is kept", function()
+  local ns, st = scanOre({ { unitPrice = 100, quantity = 2, owners = {}, totalNumberOfOwners = 1 } }, "Bob Smith")
+  advance(9)
+  truthy(ns.scans[ORE_KEY]); eq(#st.sent, 2); eq(ns.Scanner.IsRunning(), false)
+end)
+
+test("protected scan: without a list, missing names cost no time", function()
+  local ns, st = scanOre({ { unitPrice = 100, quantity = 2, owners = {} } })
+  truthy(ns.scans[ORE_KEY]); eq(#st.sent, 1)
 end)

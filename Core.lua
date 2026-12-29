@@ -15,6 +15,7 @@ local DEFAULTS = {
   },
   ignore = {}, -- [itemKeyString] = true
   qty = {},    -- [itemKeyString] = how many to post
+  protected = {}, -- [lower-case name] = name: sellers we don't undercut (Protected.lua)
 }
 
 ns.DURATIONS = { "2h", "8h", "24h" }
@@ -149,8 +150,27 @@ ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function() lastBusy = GetTime() en
 SLASH_FIRSTLISTING1 = "/firstlisting"
 SLASH_FIRSTLISTING2 = "/fl"
 SlashCmdList = SlashCmdList or {}
+-- "/fl protect Name" and "/fl unprotect Name"; without a name, the list.
+local function protectCommand(verb, name)
+  if name == "" then
+    local names = ns.ProtectedNames()
+    ns.Print(#names == 0 and "no protected characters. /fl protect <full name> adds one."
+      or "protected: " .. table.concat(names, ", "))
+  elseif verb == "protect" then
+    local added = ns.Protect(name)
+    ns.Print(added and (added .. " is protected: you won't be offered to undercut them.") or (name .. " is already protected."))
+  else
+    local removed = ns.Unprotect(name)
+    ns.Print(removed and (removed .. " is no longer protected.") or (name .. " isn't on the protected list."))
+  end
+end
+
 SlashCmdList.FIRSTLISTING = function(msg)
-  msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local verb, rest = msg:match("^(%S+)%s*(.*)$")
+  verb = verb and verb:lower()
+  if verb == "protect" or verb == "unprotect" then return protectCommand(verb, rest) end
+  msg = msg:lower()
   if msg == "scan" then
     if ns.ScanAll then ns.ScanAll() end
   elseif msg == "show" then
@@ -161,7 +181,8 @@ SlashCmdList.FIRSTLISTING = function(msg)
     ns.Dump(msg:match("^dump%s*(.*)$"))
   else
     ns.Print("opens with the Auction House. /fl scan scans every row; "
-      .. "/fl show brings the window (or tab) back. /fl dump <name> prints an item's scan rows and your auctions. "
+      .. "/fl show brings the window (or tab) back. /fl protect <name> and /fl unprotect <name> change who you "
+      .. "don't undercut. /fl dump <name> prints an item's scan rows and your auctions. "
       .. "/fl trace records who sends AH requests (again to stop).")
   end
 end

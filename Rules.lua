@@ -36,17 +36,66 @@ function Rules.FromItem(r, rowKey)
   return { unit = buyout, quantity = q, mine = ownedByMe(r) and q or 0, auctionID = r.auctionID }
 end
 
+-- A character name as typed or as the game gives it -> its key in the protected list, and the
+-- tidied name to show. Case and extra spaces don't matter.
+function Rules.NameKey(name)
+  if type(name) ~= "string" then return nil end
+  name = name:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+  if name == "" then return nil end
+  return name:lower(), name
+end
+
+-- Whether every unit in a row that isn't mine belongs to a protected seller. list: { [key] = name }.
+-- A row can group several sellers, so all of them must be named and on the list. The account
+-- flag doesn't say which seller it means, so it only counts for a row with one seller.
+function Rules.IsProtected(r, list)
+  if r.quantity - r.mine <= 0 then return false end
+  local sellers = r.sellers or {}
+  local count = math.max(r.sellerCount or 0, #sellers)
+  if r.account and r.mine == 0 and count <= 1 then return true end
+  if #sellers < count then return false end
+  local others = 0
+  for _, name in ipairs(sellers) do
+    if name ~= "player" then
+      local key = Rules.NameKey(name)
+      -- the game may add a realm ("Name-Realm"); the list may leave it out
+      if not (key and (list[key] or list[key:match("^(.-)%-") or key])) then return false end
+      others = others + 1
+    end
+  end
+  return others > 0
+end
+
+-- Whether a row that decides something has no seller names yet: the front row, and with
+-- auctions of mine up, every row down to my first.
+function Rules.NamesMissing(results, listed)
+  for _, r in ipairs(results) do
+    local alone = r.account and r.mine == 0 and (r.sellerCount or 0) <= 1
+    if r.quantity > r.mine and not alone and #(r.sellers or {}) == 0 then return true end
+    if r.mine > 0 or not listed then return false end
+  end
+  return false
+end
+
+-- The protected seller's price when one is in front (then we stay out), else nil. A row I
+-- share the front of is mine.
+function Rules.HeldPrice(results)
+  local r = results[1]
+  return r and r.friend and r.mine == 0 and r.unit or nil
+end
+
 -- { [unit] = { ahead = n, partial = bool } } for each of my prices.
 -- results: relevant rows in server order. full: the scan saw every row. ownedPrices: set of my
 -- prices from the owned list, so a price the scan never reached shows as partial.
 -- Other sellers' units before my first row at a price count as ahead, and so do other sellers'
--- units in that same row (a newer auction at my price sorts first). My own units never count.
+-- units in that same row (a newer auction at my price sorts first). My own units never count,
+-- nor do protected sellers' (r.friend).
 -- Second return: { [auctionID] = ahead } for each of my rows, so two of my auctions at one
 -- price with someone between them are told apart.
 function Rules.ItemsAhead(results, full, ownedPrices)
   local by, byAuction, others = {}, {}, 0
   for _, r in ipairs(results) do
-    local theirs = r.quantity - r.mine
+    local theirs = r.friend and 0 or r.quantity - r.mine
     if r.mine > 0 then
       if not by[r.unit] then by[r.unit] = { ahead = others + theirs, partial = false } end
       if r.auctionID and byAuction[r.auctionID] == nil then byAuction[r.auctionID] = others + theirs end
@@ -117,7 +166,7 @@ function Rules.Bait(results, ref, pct, depth)
   local limit = wall * pct / 100
   for _, r in ipairs(results) do
     local theirs = r.quantity - r.mine
-    if theirs > 0 and r.unit < limit then
+    if theirs > 0 and r.unit < limit and not r.friend then
       units = units + theirs
       front = front or r.unit
     end
@@ -130,11 +179,12 @@ function Rules.IsUndercut(ahead, partial, maxAhead)
   return partial or (ahead or 0) > maxAhead
 end
 
--- row = { scanned, price, listed, ahead, partial }; settings = { maxItemsAhead }. Bait is a
+-- row = { scanned, price, listed, ahead, partial, held }; settings = { maxItemsAhead }. Bait is a
 -- flag beside the status, not a status.
 function Rules.Status(row, s)
   if not row.scanned then return "notScanned" end
   if not row.price then return "noPrice" end
+  if row.held then return "protected" end
   if row.listed then
     if Rules.IsUndercut(row.ahead, row.partial, s.maxItemsAhead) then return "undercut" end
     return "front"
@@ -161,8 +211,10 @@ function Rules.CancelTargets(owned, by, maxAhead, byAuction)
 end
 
 -- Whether a row's Post button is enabled: stock and a price, not busy, not hidden, and not
--- already in front (no need to post again).
+-- already in front (no need to post again). With a protected seller in front, only above their
+-- price: matching it would put us ahead of them.
 function Rules.CanPost(row, busy)
+  if row.held and not (row.price and row.price > row.held) then return false end
   return not busy and not row.ignored and (row.bags or 0) >= 1 and row.price ~= nil and row.status ~= "front"
 end
 
@@ -194,7 +246,7 @@ function Rules.ShouldStopPaging(results, myBest, maxAhead, ownedIDs)
         if unseen == 0 then return true end
       end
     end
-    others = others + (r.quantity - r.mine)
+    if not r.friend then others = others + (r.quantity - r.mine) end
     if not seenMine and others > maxAhead then return true end
   end
   return false

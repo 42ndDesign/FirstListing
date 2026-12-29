@@ -12,6 +12,7 @@
 
 Core.lua
 Rules.lua
+Protected.lua
 Prices.lua
 Inventory.lua
 Scanner.lua

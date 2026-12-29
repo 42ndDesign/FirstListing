@@ -6,7 +6,7 @@ local _, ns = ...
 local ROW_H = 24
 local HEADER_H = 58
 local frame, rows, offset, data = nil, {}, 0, {}
-local settingsPanel
+local settingsPanel, protectedPanel
 
 -- Columns: { key, title, width, justify }
 local COLS = {
@@ -25,6 +25,7 @@ local STATUS_TEXT = {
   noPrice = { "no price", 0.6, 0.6, 0.6 },
   undercut = { "undercut", 1, 0.6, 0.1 },
   front = { "front", 0.3, 1, 0.3 },
+  protected = { "protected", 0.4, 0.8, 1 },
   notListed = { "not listed", 0.9, 0.9, 0.9 },
 }
 
@@ -78,6 +79,16 @@ local function colX(i)
   return x
 end
 
+-- Who has the front listing: "Name", "Name +2", or that the game didn't say.
+local function frontSeller(r)
+  local x = r.front
+  if x.mine > 0 then return "you" end
+  local name = x.sellers and x.sellers[1]
+  if not name then return x.friend and "your account" or "name not given" end
+  local more = math.max(x.sellerCount or 0, #x.sellers) - 1
+  return more > 0 and ("%s +%d"):format(name, more) or name
+end
+
 local function rowTooltip(self)
   local r = self.row
   if not r then return end
@@ -85,7 +96,11 @@ local function rowTooltip(self)
   if r.link then GameTooltip:SetHyperlink(r.link) else GameTooltip:SetText(r.name) end
   GameTooltip:AddLine(" ")
   if r.hist then GameTooltip:AddDoubleLine(r.histSource .. " price", ns.Money(r.hist), 1, 1, 1, 1, 1, 1) end
-  if r.priceSource == "front" then GameTooltip:AddLine("Post at = the front price.", 0.7, 0.7, 0.7)
+  if r.front then GameTooltip:AddDoubleLine("In front", frontSeller(r), 1, 1, 1, 1, 1, 1) end
+  if r.held then
+    GameTooltip:AddLine("Protected: matching this price would put you ahead of them. Post Next skips this row; "
+      .. "Post works above their price.", 0.4, 0.8, 1, true)
+  elseif r.priceSource == "front" then GameTooltip:AddLine("Post at = the front price.", 0.7, 0.7, 0.7)
   elseif r.priceSource == "history" then GameTooltip:AddLine("Post at = " .. r.histSource .. "'s price (no listings).", 0.7, 0.7, 0.7)
   elseif r.priceSource == "edit" then GameTooltip:AddLine("Post at = your price, until the next scan.", 0.7, 0.7, 0.7) end
   if r.bait then
@@ -270,10 +285,9 @@ ns.On("FL_CHANGED", refresh)
 -- ---------------------------------------------------------------------------------------------
 -- Settings popup
 -- ---------------------------------------------------------------------------------------------
-local function buildSettings(anchor)
-  local p = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-  p:SetSize(230, 178)
-  p:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
+local function popup(parent, w, h)
+  local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+  p:SetSize(w, h)
   p:SetFrameStrata("DIALOG")
   if p.SetBackdrop then
     p:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -283,6 +297,74 @@ local function buildSettings(anchor)
   end
   p:EnableMouse(true)
   p:Hide()
+  return p
+end
+
+-- The list of protected characters, beside the settings.
+local NAMES_SHOWN = 7
+local function buildProtected(settings)
+  local p = popup(settings, 250, 278)
+  p:SetPoint("TOPRIGHT", settings, "TOPLEFT", -4, 0)
+  local t = text(p, "GameFontNormalSmall"); t:SetPoint("TOPLEFT", 12, -12); t:SetText("Protected characters")
+  local note = text(p)
+  note:SetPoint("TOPLEFT", 12, -28)
+  note:SetWidth(226)
+  note:SetWordWrap(true)
+  note:SetText("You won't be offered to undercut them. Characters on your own account are always protected.")
+
+  local name = editBox(p, 160)
+  name:SetPoint("TOPLEFT", 18, -58)
+  name:SetMaxLetters(60)
+  local add = button(p, "Add", 50, 20)
+  add:SetPoint("LEFT", name, "RIGHT", 6, 0)
+  local function save()
+    if ns.Protect(name:GetText()) then p:Sync() end
+    name:SetText("")
+    name:ClearFocus()
+  end
+  add:SetScript("OnClick", save)
+  name:SetScript("OnEnterPressed", save)
+  tip(name, "Protected character", "The character's full name, with the surname. Point at a row to see who is in "
+    .. "front and how the game spells it.")
+
+  local first = 0
+  p.rows = {}
+  for i = 1, NAMES_SHOWN do
+    local r = CreateFrame("Frame", nil, p)
+    r:SetSize(226, 22)
+    r:SetPoint("TOPLEFT", 12, -82 - (i - 1) * 22)
+    r.name = text(r); r.name:SetPoint("LEFT", 0, 0); r.name:SetWidth(154)
+    r.remove = button(r, "Remove", 64, 20)
+    r.remove:SetPoint("RIGHT", 0, 0)
+    r.remove:SetScript("OnClick", function() ns.Unprotect(r.who); p:Sync() end)
+    p.rows[i] = r
+  end
+  p.more = text(p, "GameFontDisableSmall"); p.more:SetPoint("BOTTOMLEFT", 12, 14)
+
+  local close = button(p, "Close", 60, 20)
+  close:SetPoint("BOTTOMRIGHT", -10, 10)
+  close:SetScript("OnClick", function() p:Hide() end)
+
+  function p:Sync()
+    local names = ns.ProtectedNames()
+    first = math.max(0, math.min(first, #names - NAMES_SHOWN))
+    for i, r in ipairs(self.rows) do
+      r.who = names[first + i]
+      r.name:SetText(r.who or "")
+      r:SetShown(r.who ~= nil)
+    end
+    self.more:SetText(#names > NAMES_SHOWN and ("%d names (scroll)"):format(#names) or "")
+    settings.protected:SetText(("Protected characters (%d)"):format(#names))
+  end
+  p:EnableMouseWheel(true)
+  p:SetScript("OnMouseWheel", function(self, delta) first = first - delta; self:Sync() end)
+  p:SetScript("OnShow", function(self) self:SetFrameStrata("DIALOG"); self:Sync() end)
+  return p
+end
+
+local function buildSettings(anchor)
+  local p = popup(frame, 230, 206)
+  p:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
 
   local dl = text(p, "GameFontNormalSmall"); dl:SetPoint("TOPLEFT", 12, -12); dl:SetText("Duration")
   p.dur = {}
@@ -319,10 +401,17 @@ local function buildSettings(anchor)
     "Supply starts past this many of other sellers' units; fewer cheap units than this can be bait. "
       .. "With this many or fewer listed, a recent price from your price addon is used instead, if you have one.")
 
+  p.protected = button(p, "Protected characters", 206, 20)
+  p.protected:SetPoint("TOPLEFT", 12, -142)
+  p.protected:SetScript("OnClick", function() protectedPanel:SetShown(not protectedPanel:IsShown()) end)
+  tip(p.protected, "Protected characters", "Sellers you don't undercut, such as a friend. While one of them is in "
+    .. "front, you stay out. Once someone else is, you can take the front.")
+  protectedPanel = buildProtected(p)
+
   -- only when LibAHTab is loaded (Sync)
   p.tab = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
   p.tab:SetSize(22, 22)
-  p.tab:SetPoint("TOPLEFT", 10, -142)
+  p.tab:SetPoint("TOPLEFT", 10, -170)
   local tl = text(p.tab, "GameFontNormalSmall")
   tl:SetPoint("LEFT", p.tab, "RIGHT", 2, 0)
   tl:SetText("Show as an Auction House tab")
@@ -348,7 +437,8 @@ local function buildSettings(anchor)
     self.depth:SetText(ns.settings.baitDepth)
     self.tab:SetChecked(ns.settings.useTab)
     self.tab:SetShown(ns.TabAvailable())
-    self:SetHeight(ns.TabAvailable() and 206 or 178)
+    self:SetHeight(ns.TabAvailable() and 234 or 206)
+    protectedPanel:Sync()
   end
   p:SetScript("OnShow", function(self)
     self:SetFrameStrata("DIALOG") -- moving to another host may have changed it

@@ -1,5 +1,5 @@
 -- Window.lua (with the real UI.lua) against a fake AH frame and a fake LibAHTab.
-local FILES = { "Core.lua", "Rules.lua", "Prices.lua", "Inventory.lua", "Scanner.lua", "Actions.lua", "UI.lua", "Window.lua" }
+local FILES = { "Core.lua", "Rules.lua", "Protected.lua", "Prices.lua", "Inventory.lua", "Scanner.lua", "Actions.lua", "UI.lua", "Window.lua" }
 
 -- opts: lib (LibAHTab is loaded), useTab, window (saved position)
 local function setup(opts)
@@ -181,4 +181,48 @@ test("window: a slow first open still scans", function()
   late = 1.5
   advance(2)
   truthy(content():IsVisible()); eq(st.scans, 1)
+end)
+
+test("settings: the protected list opens, adds and removes", function()
+  local ns, st = setup()
+  st.open()
+  local panels = {}
+  local function find(f) if rawget(f, "Sync") then panels[#panels + 1] = f end; for _, c in ipairs(f.children) do find(c) end end
+  find(content())
+  eq(#panels, 2)
+  local settings, list = panels[1], panels[2]
+  if not settings.protected then settings, list = list, settings end
+  settings:Show(); eq(list:IsVisible(), false)
+  settings.protected.scripts.OnClick()
+  truthy(list:IsVisible()); eq(list.rows[1]:IsShown(), false)
+  for i = 1, 9 do ns.Protect("Friend " .. i) end
+  list:Sync()
+  eq(list.rows[1].who, "Friend 1"); eq(list.rows[7].who, "Friend 7")
+  for _ = 1, 5 do list.scripts.OnMouseWheel(list, -1) end
+  eq(list.rows[7].who, "Friend 9", "scrolls to the end and no further")
+  list.rows[7].remove.scripts.OnClick()
+  eq(#ns.ProtectedNames(), 8); eq(list.rows[7].who, "Friend 8")
+end)
+
+test("row tooltip: who is in front", function()
+  local ns, st = setup()
+  local lines = {}
+  _G.GameTooltip = setmetatable({ AddDoubleLine = function(_, a, b) lines[a] = b end },
+    { __index = function() return function() end end })
+  local x = { unit = 100, quantity = 2, mine = 0, sellers = { "Bob Smith", "Ann Lee" }, sellerCount = 3 }
+  ns.BuildRows = function()
+    return { { key = "k", itemKey = {}, name = "Ore", bags = 1, qty = 1, scanned = true, price = 100, status = "protected",
+      held = 100, front = x, targets = {} } }
+  end
+  st.open()
+  local function hover()
+    local function go(f) if rawget(f, "row") and f.scripts.OnEnter then f.scripts.OnEnter(f) return true end
+      for _, c in ipairs(f.children) do if go(c) then return true end end end
+    truthy(go(content()))
+    return lines["In front"]
+  end
+  eq(hover(), "Bob Smith +2")
+  x.sellers = {}; eq(hover(), "name not given")
+  x.friend = true; eq(hover(), "your account")
+  x.mine = 2; eq(hover(), "you")
 end)

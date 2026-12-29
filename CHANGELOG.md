@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.0
+
+- **Protected characters.** Add your friends' characters under Settings > Protected characters (or `/fl protect <full name>`) and FirstListing won't offer to undercut them. While one of them is in front, the row says *protected*, Post Next skips it, and Post only works above their price. Once someone else gets in front, you can take the front as usual. Characters on your own account are protected automatically.
+- **See who's in front.** A row's tooltip names the seller of the front listing, when the game gives a name.
+
 ## v0.1.1
 
 - **The X closes the window.** It was hidden behind the window, so you couldn't click it.

@@ -120,7 +120,7 @@ function A.PostNext()
   if not ns.AHOpen() then return false end
   local pick = R.PickNext(ns.BuildRows())
   if not pick then
-    ns.Print("nothing to post: every row is in front, unscanned, unpriced or out of stock.")
+    ns.Print("nothing to post: every row is in front, protected, unscanned, unpriced or out of stock.")
     return false
   end
   return A.Post(pick)

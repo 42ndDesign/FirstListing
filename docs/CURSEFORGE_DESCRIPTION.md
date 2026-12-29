@@ -24,6 +24,9 @@ in order, tells you how many items are ahead of yours, and gives you a button to
   your own auctions at the same price apart when someone else's sits between them.
 - **Bait warning.** One or two units listed far below everyone else can be there to trick you into
   posting cheap. Those rows turn red and Post Next skips them. You choose how far below counts.
+- **Protected characters.** List your friends' characters and FirstListing won't offer to undercut
+  them. While one is in front, you stay out. Once a stranger gets in front, you can take it back.
+  Characters on your own account are protected automatically.
 - **Collect AH Mail.** A button at the mailbox takes the gold and items from auction mail: sales,
   wins, expired, cancelled and outbid. Other mail and COD letters stay where they are.
 - **Hide what you don't sell.** Right-click a row and it's skipped from then on.
@@ -43,6 +46,8 @@ wherever you like.
 | `/fl` | List the commands |
 | `/fl show` | Bring the window (or tab) back after closing it |
 | `/fl scan` | Scan every row |
+| `/fl protect <name>` | Protect a character, by full name. Without a name, list them |
+| `/fl unprotect <name>` | Take a character off the list |
 | `/fl dump <name>` | Print an item's scanned listings and your auctions, for bug reports |
 | `/fl trace` | Record which addons are sending Auction House requests; again to stop |
 
@@ -55,6 +60,8 @@ AddOns > FirstListing.
 - It searches your items one at a time, because the order of the listings is the point. A scan with
   a lot of different items takes a while.
 - It scans only the items you carry or have listed, not the whole Auction House.
+- Seller names come from the game. When it doesn't give one, FirstListing treats that seller as a
+  stranger, and the row's tooltip says so.
 - There's no price history. Prices are what's listed now.
 
 Source: https://github.com/42ndDesign/FirstListing · MIT license

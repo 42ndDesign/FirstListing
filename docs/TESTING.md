@@ -46,6 +46,15 @@ Do this on the bank alt, with the AH addons you normally use enabled, except whe
 - [ ] **Hide** on a row you carry but don't sell: it leaves the list, and Scan / Post Next skip it. Tick **Show hidden**: it's back, greyed, status *hidden*, Post disabled; **Show** restores it. Right-click a row does the same. Still hidden after `/reload`.
 - [ ] Settings: duration, items ahead allowed, bait % and bait units stick after `/reload`. An older install's suspicious % carries over as the bait %.
 
+## Protected characters
+- [ ] A scanned row's tooltip says who is **In front**. `/fl dump <name>` prints each listing's sellers, seller count and account flag: **check** the names are full names, and that commodities have them too.
+- [ ] Settings > **Protected characters**: add a friend's full name; it survives `/reload`; Remove takes it off. Case doesn't matter.
+- [ ] Friend in front, you not listed: *protected*, Post greyed, Post Next skips it. Type a price above theirs: Post works.
+- [ ] Friend in front, you listed behind them: *protected*, no Cancel.
+- [ ] A stranger in front of the friend: *not listed* or *undercut*, and Post takes the front.
+- [ ] **Check:** an auction from another character on your own account shows *protected* without being on the list.
+- [ ] With a name on the list, a full scan isn't noticeably slower (each item with no seller name waits half a second and searches once more).
+
 ## Mail
 - [ ] At a mailbox, **Collect AH Mail** sits under the mail window at the right end of the Inbox / Send Mail tab row, clear of everything; it hides on the Send Mail tab. It takes gold from sales and items from expired/cancelled auctions; personal mail and COD letters stay.
 - [ ] **Check:** `/dump AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT, AUCTION_OUTBID_MAIL_SUBJECT` exist and match Forever's subjects.
