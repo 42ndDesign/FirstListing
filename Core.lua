@@ -149,7 +149,6 @@ ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function() lastBusy = GetTime() en
 -- ---------------------------------------------------------------------------------------------
 SLASH_FIRSTLISTING1 = "/firstlisting"
 SLASH_FIRSTLISTING2 = "/fl"
-SlashCmdList = SlashCmdList or {}
 -- "/fl protect Name" and "/fl unprotect Name"; without a name, the list.
 local function protectCommand(verb, name)
   if name == "" then

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1
+
+- **Typed commands like `/ginvite` work again.** With FirstListing loaded, the game could block them with a message that the action is only available to the Blizzard UI.
+
 ## v0.2.0
 
 - **Protected characters.** Add your friends' characters under Settings > Protected characters (or `/fl protect <full name>`) and FirstListing won't offer to undercut them. While one of them is in front, the row says *protected*, Post Next skips it, and Post only works above their price. Once someone else gets in front, you can take the front as usual. Characters on your own account are protected automatically.

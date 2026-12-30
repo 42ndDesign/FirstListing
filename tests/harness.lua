@@ -145,6 +145,7 @@ function load_addon(files, api)
   end
   _G.UIParent = newFrame()
   _G.print = _G.print
+  _G.SlashCmdList = {} -- the game makes it; the addon must never reassign it (taint)
   _G.issecretvalue = nil
   _G.InCombatLockdown = function() return false end
   _G.hooksecurefunc = function(t, name, post)

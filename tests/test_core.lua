@@ -54,3 +54,20 @@ test("v4: the bait % default went from 50 to 75; installs still on 50 move, othe
   fire("ADDON_LOADED", "FirstListing")
   eq(ns.settings.baitPct, 75); eq(_G.FirstListingDB.version, 4)
 end)
+
+-- Assigning the game's own table, even to itself, taints it: every typed command then runs
+-- tainted, and /ginvite is blocked with FirstListing named as the cause.
+test("the game's SlashCmdList is never reassigned (that blocks /ginvite)", function()
+  local files = 0
+  for f in io.lines(ROOT .. "/FirstListing.toc") do
+    f = f:match("^([%w_]+%.lua)%s*$")
+    if f then
+      files = files + 1
+      local h = assert(io.open(ROOT .. "/" .. f))
+      local src = "\n" .. h:read("*a")
+      h:close()
+      truthy(not src:find("\n%s*SlashCmdList%s*="), f)
+    end
+  end
+  truthy(files >= 11)
+end)
